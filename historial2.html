@@ -31,6 +31,7 @@
             font-size: 22px;
             border-bottom: 2px solid #ecf0f1;
             padding-bottom: 10px;
+            user-select: none;
         }
         .filtros-grid {
             display: grid;
@@ -149,6 +150,10 @@
             font-weight: bold;
             font-size: 13px;
         }
+        .btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
         .btn-buscar {
             background-color: #2980b9;
             color: #fff;
@@ -156,6 +161,13 @@
         .btn-limpiar {
             background-color: #95a5a6;
             color: #fff;
+        }
+        .btn-imprimir {
+            background-color: #34495e;
+            color: #fff;
+        }
+        .btn-imprimir:hover {
+            background-color: #243342;
         }
         .opcion-check {
             display: inline-flex;
@@ -178,6 +190,78 @@
             margin: 0;
             cursor: pointer;
         }
+
+        /* Menú secreto */
+        .panel-secreto {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background-color: #2c3e50;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 5px;
+            margin-bottom: 12px;
+        }
+        .panel-secreto-acciones {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-secreto-info {
+            font-size: 12px;
+            color: #ecf0f1;
+            margin-right: 6px;
+        }
+        .btn-ocultar-reg {
+            background-color: #6c757d;
+            color: #fff;
+        }
+        .btn-ocultar-reg:hover:not(:disabled) {
+            background-color: #5a6268;
+        }
+        .btn-quitar-oculto {
+            background-color: #27ae60;
+            color: #fff;
+        }
+        .btn-quitar-oculto:hover:not(:disabled) {
+            background-color: #219150;
+        }
+        .btn-borrar-reg {
+            background-color: #c0392b;
+            color: #fff;
+        }
+        .btn-borrar-reg:hover:not(:disabled) {
+            background-color: #a93226;
+        }
+        .btn-cerrar-secreto {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.4);
+            color: #fff;
+            height: 30px;
+            width: 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            line-height: 1;
+        }
+        .btn-cerrar-secreto:hover {
+            background-color: rgba(255,255,255,0.15);
+        }
+
+        .resumen-impresion {
+            display: none;
+            font-size: 11px;
+            color: #333;
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            background-color: #f8f9fa;
+        }
+
         .estadisticas-bar {
             display: none;
             flex-wrap: wrap;
@@ -225,6 +309,19 @@
             background-color: #2c3e50;
             color: #fff;
         }
+        th.col-check-secreto,
+        td.col-check-secreto {
+            text-align: center;
+            width: 36px;
+            padding: 4px;
+        }
+        .chk-fila-secreto,
+        #chkSeleccionarTodos {
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+            margin: 0;
+        }
         tr:nth-child(even) {
             background-color: #f9fbfd;
         }
@@ -238,6 +335,10 @@
         .fila-eliminada td {
             background-color: #f8d7da !important;
             color: #721c24 !important;
+        }
+        .fila-oculta td {
+            background-color: #f3e8ff !important;
+            color: #4a1d7a !important;
         }
         .celda-cambio {
             background-color: #d4edda !important;
@@ -280,13 +381,91 @@
             letter-spacing: 0.3px;
             vertical-align: middle;
         }
+        .badge-oculto {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #d8b4fe;
+            color: #4a1d7a;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            vertical-align: middle;
+        }
+
+        /* Estilos de impresión */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background-color: #fff;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container {
+                max-width: 100%;
+                box-shadow: none;
+                padding: 0;
+                border-radius: 0;
+            }
+            #menu-compartido,
+            .filtros-grid,
+            .acciones-filtro,
+            .panel-secreto,
+            .col-check-secreto {
+                display: none !important;
+            }
+            .resumen-impresion {
+                display: block !important;
+            }
+            h1 {
+                font-size: 16px;
+                margin-bottom: 6px;
+                padding-bottom: 6px;
+            }
+            .estadisticas-bar {
+                margin-bottom: 8px;
+                gap: 6px;
+            }
+            .stat-card {
+                padding: 4px 8px;
+                font-size: 10px;
+            }
+            .stat-card strong {
+                font-size: 11px;
+            }
+            .estado-info {
+                font-size: 10px;
+                margin-bottom: 6px;
+            }
+            .tabla-wrapper {
+                overflow: visible;
+            }
+            table {
+                font-size: 9px;
+            }
+            th, td {
+                padding: 4px 5px;
+                white-space: normal;
+            }
+            thead {
+                display: table-header-group;
+            }
+            tr {
+                break-inside: avoid;
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div id="menu-compartido"></div>
 
-        <h1>Historial de Revisiones</h1>
+        <h1 id="tituloHistorial">Historial de Revisiones</h1>
 
         <div class="filtros-grid">
             <div class="campo-grupo col-cliente">
@@ -330,11 +509,25 @@
         <div class="acciones-filtro">
             <button type="button" id="btnFiltrar" class="btn btn-buscar">Buscar</button>
             <button type="button" id="btnLimpiar" class="btn btn-limpiar">Limpiar filtros</button>
+            <button type="button" id="btnImprimir" class="btn btn-imprimir">Imprimir</button>
             <label class="opcion-check" for="chkIncluirSinCambios">
                 <input type="checkbox" id="chkIncluirSinCambios">
                 Incluir extintores sin cambios
             </label>
         </div>
+
+        <!-- Menú secreto (se abre con 5 toques en el título) -->
+        <div id="panelSecreto" class="panel-secreto">
+            <div class="panel-secreto-acciones">
+                <span class="panel-secreto-info" id="contadorSeleccionados">0 seleccionados</span>
+                <button type="button" id="btnSecOcultar" class="btn btn-ocultar-reg">Ocultar</button>
+                <button type="button" id="btnSecQuitarOculto" class="btn btn-quitar-oculto">Quitar de oculto</button>
+                <button type="button" id="btnSecBorrar" class="btn btn-borrar-reg">Borrar</button>
+            </div>
+            <button type="button" id="btnCerrarSecreto" class="btn-cerrar-secreto" title="Cerrar menú">×</button>
+        </div>
+
+        <div id="resumenImpresion" class="resumen-impresion"></div>
 
         <div id="panelEstadisticas" class="estadisticas-bar">
             <div class="stat-card">
@@ -356,7 +549,10 @@
         <div class="tabla-wrapper">
             <table>
                 <thead>
-                    <tr>
+                    <tr id="encabezadoTabla">
+                        <th class="col-check-secreto" id="thCheckSecreto" style="display: none;">
+                            <input type="checkbox" id="chkSeleccionarTodos" title="Seleccionar todos">
+                        </th>
                         <th>Fecha</th>
                         <th>Cliente</th>
                         <th>N° Extintor</th>
@@ -385,10 +581,13 @@
 
         const SELECTOR_FILTROS = ".filtros-grid input[type='text']";
 
+        let registrosHistorialCrudos = [];
+        let registrosExtintoresCrudos = [];
         let seriesPorExtintor = [];
         let extintoresActivosSinHistorial = [];
         let listaClientesUnicos = [];
         let huboBusquedaActiva = false;
+        let modoSecretoActivo = false;
         const controladoresCliente = [];
 
         const CAMPOS_COMPARABLES = [
@@ -507,9 +706,7 @@
                     input.value = c.nombre;
                     Configuracion.aplicarEstiloFiltro(input);
                 },
-                onRechazarNoRegistrado: () => {
-                    // En historial se permite filtrar por coincidencia parcial sin borrar el texto
-                }
+                onRechazarNoRegistrado: () => {}
             });
             controladoresCliente.push(ctrl);
         }
@@ -555,12 +752,12 @@
             input.focus();
         }
 
-        function obtenerValoresMultiples(selector) {
+        function obtenerValoresMultiples(selector, normalizar = true) {
             const valores = [];
             document.querySelectorAll(selector).forEach(inp => {
-                const limpio = Configuracion.normalizar(inp.value);
-                if (limpio !== "") {
-                    valores.push(limpio);
+                const raw = inp.value.trim();
+                if (raw !== "") {
+                    valores.push(normalizar ? Configuracion.normalizar(raw) : raw);
                 }
             });
             return valores;
@@ -576,6 +773,10 @@
         function esRegistroEliminado(reg) {
             const accion = String(reg.accion || reg.estado_movimiento || reg.tipo_movimiento || "").trim().toUpperCase();
             return accion === "ELIMINADO" || accion === "BAJA";
+        }
+
+        function esRegistroOculto(reg) {
+            return reg.oculto === true || reg.oculto === "true" || reg.oculto === 1;
         }
 
         function valorNormalizadoCampo(reg, campo) {
@@ -623,7 +824,11 @@
             const idsConHistorial = new Set();
             const clavesNaturalesConHistorial = new Set();
 
-            registrosHistorial.forEach((reg, idx) => {
+            const historialVisibles = modoSecretoActivo
+                ? registrosHistorial
+                : registrosHistorial.filter(r => !esRegistroOculto(r));
+
+            historialVisibles.forEach((reg, idx) => {
                 if (reg.extintor_id !== undefined && reg.extintor_id !== null && String(reg.extintor_id).trim() !== "") {
                     idsConHistorial.add(String(reg.extintor_id).trim());
                 }
@@ -656,6 +861,7 @@
                 listaItems.forEach((item, pos) => {
                     const regActual = item.reg;
                     const eliminado = esRegistroEliminado(regActual);
+                    const oculto = esRegistroOculto(regActual);
 
                     if (pos === 0) {
                         eventos.push({
@@ -663,6 +869,7 @@
                             esInicial: !eliminado,
                             esNuevo: !eliminado,
                             esEliminado: eliminado,
+                            esOculto: oculto,
                             esCambio: false,
                             camposCambiados: new Set(),
                             fechaObj: item.fechaObj,
@@ -680,12 +887,13 @@
                             }
                         });
 
-                        if (eliminado || cambiados.size > 0) {
+                        if (modoSecretoActivo || eliminado || oculto || cambiados.size > 0) {
                             eventos.push({
                                 registro: regActual,
                                 esInicial: false,
                                 esNuevo: false,
                                 esEliminado: eliminado,
+                                esOculto: oculto,
                                 esCambio: !eliminado && cambiados.size > 0,
                                 camposCambiados: cambiados,
                                 fechaObj: item.fechaObj,
@@ -770,8 +978,10 @@
                         esInicial: ev.esInicial,
                         esNuevo: ev.esNuevo,
                         esEliminado: ev.esEliminado,
+                        esOculto: ev.esOculto,
                         esSinCambios: false,
                         esReferenciaPrevia: false,
+                        esDeTablaHistorial: true,
                         camposCambiados: ev.camposCambiados
                     }))
                 };
@@ -805,8 +1015,10 @@
                         esInicial: true,
                         esNuevo: false,
                         esEliminado: false,
+                        esOculto: ultimoEvHastaRango.esOculto,
                         esSinCambios: true,
                         esReferenciaPrevia: false,
+                        esDeTablaHistorial: false,
                         camposCambiados: new Set()
                     }]
                 };
@@ -822,8 +1034,10 @@
                     esInicial: false,
                     esNuevo: false,
                     esEliminado: false,
+                    esOculto: evPrevio.esOculto,
                     esSinCambios: false,
                     esReferenciaPrevia: true,
+                    esDeTablaHistorial: false,
                     camposCambiados: new Set()
                 });
             }
@@ -841,8 +1055,10 @@
                     esInicial: ev.esInicial,
                     esNuevo: ev.esNuevo,
                     esEliminado: ev.esEliminado,
+                    esOculto: ev.esOculto,
                     esSinCambios: false,
                     esReferenciaPrevia: false,
+                    esDeTablaHistorial: true,
                     camposCambiados: ev.camposCambiados
                 });
             });
@@ -890,11 +1106,12 @@
             controladoresCliente.forEach(ctrl => ctrl?.actualizarClientes(listaClientesUnicos));
         }
 
-        async function cargarDatosIniciales() {
+        async function cargarDatosIniciales(mantenerVista = false) {
             const estado = document.getElementById("estadoConsulta");
-            estado.textContent = "Cargando datos...";
-
-            await cargarClientesDesdeTabla();
+            if (!mantenerVista) {
+                estado.textContent = "Cargando datos...";
+                await cargarClientesDesdeTabla();
+            }
 
             const [resHist, resExt] = await Promise.all([
                 _supabase.from("historial_revisiones").select("*").limit(5000),
@@ -906,8 +1123,15 @@
                 return;
             }
 
-            seriesPorExtintor = construirSeriesCronologicas(resHist.data || [], resExt.data || []);
-            estado.textContent = "Completá los filtros deseados (o dejalos vacíos para ver todos) y presioná Buscar.";
+            registrosHistorialCrudos = resHist.data || [];
+            registrosExtintoresCrudos = resExt.data || [];
+            seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
+
+            if (mantenerVista && huboBusquedaActiva) {
+                aplicarFiltros();
+            } else if (!mantenerVista) {
+                estado.textContent = "Completá los filtros deseados (o dejalos vacíos para ver todos) y presioná Buscar.";
+            }
         }
 
         function actualizarEstadisticas(bloques) {
@@ -945,8 +1169,34 @@
             return true;
         }
 
+        function actualizarResumenImpresion() {
+            const resumen = document.getElementById("resumenImpresion");
+            const clientes = obtenerValoresMultiples(".input-cliente", false);
+            const desde = document.getElementById("fechaDesde").value.trim();
+            const hasta = document.getElementById("fechaHasta").value.trim();
+            const extintores = obtenerValoresMultiples(".input-extintor", false);
+            const dps = obtenerValoresMultiples(".input-dps", false);
+            const sinCambios = document.getElementById("chkIncluirSinCambios").checked;
+
+            const partes = [];
+            if (clientes.length > 0) partes.push(`<strong>Clientes:</strong> ${clientes.join(", ")}`);
+            if (desde) partes.push(`<strong>Desde:</strong> ${desde}`);
+            if (hasta) partes.push(`<strong>Hasta:</strong> ${hasta}`);
+            if (extintores.length > 0) partes.push(`<strong>N° Extintor:</strong> ${extintores.join(", ")}`);
+            if (dps.length > 0) partes.push(`<strong>N° DPS:</strong> ${dps.join(", ")}`);
+            if (sinCambios) partes.push(`<strong>Incluye sin cambios:</strong> Sí`);
+
+            const ahora = new Date();
+            const fechaImp = `${String(ahora.getDate()).padStart(2, "0")}/${String(ahora.getMonth() + 1).padStart(2, "0")}/${ahora.getFullYear()} ${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+
+            const textoFiltros = partes.length > 0 ? partes.join(" &nbsp;|&nbsp; ") : "Todos los registros";
+            resumen.innerHTML = `<strong>Impreso:</strong> ${fechaImp} &nbsp;|&nbsp; ${textoFiltros}`;
+        }
+
         function aplicarFiltros() {
             cerrarTodosLosClientes();
+
+            seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
 
             const clientesFiltro = obtenerValoresMultiples(".input-cliente");
             const desdeTexto = document.getElementById("fechaDesde").value.trim();
@@ -997,8 +1247,10 @@
                             esInicial: true,
                             esNuevo: false,
                             esEliminado: false,
+                            esOculto: false,
                             esSinCambios: true,
                             esReferenciaPrevia: false,
+                            esDeTablaHistorial: false,
                             camposCambiados: new Set()
                         }]
                     });
@@ -1018,11 +1270,24 @@
 
             let badge = "";
             if (filaInfo.esEliminado) {
-                badge = `<span class="badge-eliminado">ELIMINADO</span>`;
+                badge += `<span class="badge-eliminado">ELIMINADO</span>`;
             } else if (filaInfo.esSinCambios) {
-                badge = `<span class="badge-sin-cambios">SIN CAMBIOS</span>`;
+                badge += `<span class="badge-sin-cambios">SIN CAMBIOS</span>`;
             } else if (filaInfo.esNuevo) {
-                badge = `<span class="badge-nuevo">NUEVO</span>`;
+                badge += `<span class="badge-nuevo">NUEVO</span>`;
+            }
+
+            if (filaInfo.esOculto) {
+                badge += `<span class="badge-oculto">OCULTO</span>`;
+            }
+
+            let celdaCheck = "";
+            if (modoSecretoActivo) {
+                if (filaInfo.esDeTablaHistorial && reg.id !== undefined && reg.id !== null) {
+                    celdaCheck = `<td class="col-check-secreto"><input type="checkbox" class="chk-fila-secreto" data-id="${reg.id}"></td>`;
+                } else {
+                    celdaCheck = `<td class="col-check-secreto"></td>`;
+                }
             }
 
             const columnas = [
@@ -1042,26 +1307,38 @@
                 { key: "ubicacion", html: valorNormalizadoCampo(reg, "ubicacion"), resaltable: true }
             ];
 
-            return columnas.map(col => {
+            const celdasDatos = columnas.map(col => {
                 const debePintar = !filaInfo.esEliminado && !filaInfo.esSinCambios && col.resaltable && camposResaltados.has(col.key);
                 const clase = debePintar ? ` class="celda-cambio"` : "";
                 return `<td${clase}>${col.html}</td>`;
             }).join("");
+
+            return celdaCheck + celdasDatos;
         }
 
         function renderizarTabla(bloques) {
             const tbody = document.getElementById("cuerpoHistorial");
+            const thCheck = document.getElementById("thCheckSecreto");
+            const chkTodos = document.getElementById("chkSeleccionarTodos");
+
+            thCheck.style.display = modoSecretoActivo ? "" : "none";
+            if (chkTodos) chkTodos.checked = false;
+
             tbody.innerHTML = "";
+            const colSpanTotal = modoSecretoActivo ? 15 : 14;
 
             if (bloques.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="14">No hay movimientos que coincidan con los filtros.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${colSpanTotal}">No hay movimientos que coincidan con los filtros.</td></tr>`;
+                actualizarContadorSeleccionados();
                 return;
             }
 
             bloques.forEach(bloque => {
                 bloque.filas.forEach(filaInfo => {
                     const tr = document.createElement("tr");
-                    if (filaInfo.esEliminado) {
+                    if (filaInfo.esOculto) {
+                        tr.className = "fila-oculta";
+                    } else if (filaInfo.esEliminado) {
                         tr.className = "fila-eliminada";
                     } else if (filaInfo.esSinCambios) {
                         tr.className = "fila-sin-cambios";
@@ -1072,6 +1349,108 @@
                     tbody.appendChild(tr);
                 });
             });
+
+            actualizarContadorSeleccionados();
+        }
+
+        function obtenerIdsSeleccionados() {
+            const ids = [];
+            document.querySelectorAll(".chk-fila-secreto:checked").forEach(chk => {
+                const raw = chk.getAttribute("data-id");
+                if (raw !== null && raw !== "") {
+                    ids.push(/^\d+$/.test(raw) ? Number(raw) : raw);
+                }
+            });
+            return ids;
+        }
+
+        function actualizarContadorSeleccionados() {
+            const cant = document.querySelectorAll(".chk-fila-secreto:checked").length;
+            const span = document.getElementById("contadorSeleccionados");
+            if (span) {
+                span.textContent = cant === 1 ? "1 seleccionado" : `${cant} seleccionados`;
+            }
+        }
+
+        function alternarModoSecreto(forzarEstado = null) {
+            modoSecretoActivo = forzarEstado !== null ? forzarEstado : !modoSecretoActivo;
+            const panel = document.getElementById("panelSecreto");
+            panel.style.display = modoSecretoActivo ? "flex" : "none";
+
+            if (huboBusquedaActiva) {
+                aplicarFiltros();
+            } else {
+                const thCheck = document.getElementById("thCheckSecreto");
+                thCheck.style.display = modoSecretoActivo ? "" : "none";
+                actualizarContadorSeleccionados();
+            }
+        }
+
+        async function ejecutarAccionSecreta(accion) {
+            const ids = obtenerIdsSeleccionados();
+            if (ids.length === 0) {
+                alert("Seleccioná al menos un movimiento tildando su casilla.");
+                return;
+            }
+
+            const btnOcultar = document.getElementById("btnSecOcultar");
+            const btnQuitar = document.getElementById("btnSecQuitarOculto");
+            const btnBorrar = document.getElementById("btnSecBorrar");
+
+            if (accion === "borrar") {
+                const ok = confirm(`¿Seguro que querés BORRAR definitivamente ${ids.length} registro(s) del historial? Esta acción no se puede deshacer.`);
+                if (!ok) return;
+            }
+
+            btnOcultar.disabled = true;
+            btnQuitar.disabled = true;
+            btnBorrar.disabled = true;
+
+            try {
+                let errorSupabase = null;
+
+                if (accion === "ocultar") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .update({ oculto: true })
+                        .in("id", ids);
+                    errorSupabase = error;
+                } else if (accion === "quitar_oculto") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .update({ oculto: false })
+                        .in("id", ids);
+                    errorSupabase = error;
+                } else if (accion === "borrar") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .delete()
+                        .in("id", ids);
+                    errorSupabase = error;
+                }
+
+                if (errorSupabase) {
+                    alert("Error en la operación: " + errorSupabase.message);
+                    return;
+                }
+
+                await cargarDatosIniciales(true);
+            } finally {
+                btnOcultar.disabled = false;
+                btnQuitar.disabled = false;
+                btnBorrar.disabled = false;
+            }
+        }
+
+        function imprimirListado() {
+            const tbody = document.getElementById("cuerpoHistorial");
+            if (!huboBusquedaActiva || tbody.children.length === 0) {
+                alert("Primero realizá una búsqueda para tener registros en pantalla para imprimir.");
+                return;
+            }
+            cerrarTodosLosClientes();
+            actualizarResumenImpresion();
+            window.print();
         }
 
         document.addEventListener("DOMContentLoaded", () => {
@@ -1080,6 +1459,52 @@
 
             const cliPrincipal = document.getElementById("clientePrincipal");
             registrarBuscadorCliente(cliPrincipal);
+
+            // Disparador secreto: 5 toques seguidos en el título
+            let contadorToquesTitulo = 0;
+            let timerToquesTitulo = null;
+            document.getElementById("tituloHistorial").addEventListener("click", () => {
+                contadorToquesTitulo++;
+                clearTimeout(timerToquesTitulo);
+                timerToquesTitulo = setTimeout(() => {
+                    contadorToquesTitulo = 0;
+                }, 1500);
+
+                if (contadorToquesTitulo >= 5) {
+                    contadorToquesTitulo = 0;
+                    alternarModoSecreto();
+                }
+            });
+
+            document.getElementById("btnCerrarSecreto").addEventListener("click", () => {
+                alternarModoSecreto(false);
+            });
+
+            document.getElementById("btnSecOcultar").addEventListener("click", () => {
+                ejecutarAccionSecreta("ocultar");
+            });
+
+            document.getElementById("btnSecQuitarOculto").addEventListener("click", () => {
+                ejecutarAccionSecreta("quitar_oculto");
+            });
+
+            document.getElementById("btnSecBorrar").addEventListener("click", () => {
+                ejecutarAccionSecreta("borrar");
+            });
+
+            document.getElementById("chkSeleccionarTodos").addEventListener("change", (e) => {
+                const marcar = e.target.checked;
+                document.querySelectorAll(".chk-fila-secreto").forEach(chk => {
+                    chk.checked = marcar;
+                });
+                actualizarContadorSeleccionados();
+            });
+
+            document.getElementById("cuerpoHistorial").addEventListener("change", (e) => {
+                if (e.target.classList.contains("chk-fila-secreto")) {
+                    actualizarContadorSeleccionados();
+                }
+            });
 
             document.getElementById("btnMasCliente").addEventListener("click", () => {
                 agregarCuadritoExtra("clientesExtras", "input-cliente", true);
@@ -1092,6 +1517,7 @@
             });
 
             document.getElementById("btnFiltrar").addEventListener("click", aplicarFiltros);
+            document.getElementById("btnImprimir").addEventListener("click", imprimirListado);
 
             document.getElementById("chkIncluirSinCambios").addEventListener("change", () => {
                 if (huboBusquedaActiva) {
@@ -1122,6 +1548,8 @@
                 cerrarTodosLosClientes();
                 document.getElementById("cuerpoHistorial").innerHTML = "";
                 document.getElementById("panelEstadisticas").style.display = "none";
+                document.getElementById("resumenImpresion").innerHTML = "";
+                actualizarContadorSeleccionados();
                 document.getElementById("estadoConsulta").textContent = "Filtros limpios. Presioná Buscar para consultar.";
             });
 
