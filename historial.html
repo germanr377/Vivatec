@@ -162,6 +162,13 @@
             background-color: #95a5a6;
             color: #fff;
         }
+        .btn-imprimir {
+            background-color: #34495e;
+            color: #fff;
+        }
+        .btn-imprimir:hover {
+            background-color: #243342;
+        }
         .opcion-check {
             display: inline-flex;
             align-items: center;
@@ -243,6 +250,16 @@
         }
         .btn-cerrar-secreto:hover {
             background-color: rgba(255,255,255,0.15);
+        }
+
+        .resumen-impresion {
+            display: none;
+            font-size: 11px;
+            color: #333;
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            background-color: #f8f9fa;
         }
 
         .estadisticas-bar {
@@ -376,6 +393,72 @@
             letter-spacing: 0.3px;
             vertical-align: middle;
         }
+
+        /* Estilos de impresión */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background-color: #fff;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container {
+                max-width: 100%;
+                box-shadow: none;
+                padding: 0;
+                border-radius: 0;
+            }
+            #menu-compartido,
+            .filtros-grid,
+            .acciones-filtro,
+            .panel-secreto,
+            .col-check-secreto {
+                display: none !important;
+            }
+            .resumen-impresion {
+                display: block !important;
+            }
+            h1 {
+                font-size: 16px;
+                margin-bottom: 6px;
+                padding-bottom: 6px;
+            }
+            .estadisticas-bar {
+                margin-bottom: 8px;
+                gap: 6px;
+            }
+            .stat-card {
+                padding: 4px 8px;
+                font-size: 10px;
+            }
+            .stat-card strong {
+                font-size: 11px;
+            }
+            .estado-info {
+                font-size: 10px;
+                margin-bottom: 6px;
+            }
+            .tabla-wrapper {
+                overflow: visible;
+            }
+            table {
+                font-size: 9px;
+            }
+            th, td {
+                padding: 4px 5px;
+                white-space: normal;
+            }
+            thead {
+                display: table-header-group;
+            }
+            tr {
+                break-inside: avoid;
+            }
+        }
     </style>
 </head>
 <body>
@@ -426,6 +509,7 @@
         <div class="acciones-filtro">
             <button type="button" id="btnFiltrar" class="btn btn-buscar">Buscar</button>
             <button type="button" id="btnLimpiar" class="btn btn-limpiar">Limpiar filtros</button>
+            <button type="button" id="btnImprimir" class="btn btn-imprimir">Imprimir</button>
             <label class="opcion-check" for="chkIncluirSinCambios">
                 <input type="checkbox" id="chkIncluirSinCambios">
                 Incluir extintores sin cambios
@@ -442,6 +526,8 @@
             </div>
             <button type="button" id="btnCerrarSecreto" class="btn-cerrar-secreto" title="Cerrar menú">×</button>
         </div>
+
+        <div id="resumenImpresion" class="resumen-impresion"></div>
 
         <div id="panelEstadisticas" class="estadisticas-bar">
             <div class="stat-card">
@@ -666,12 +752,12 @@
             input.focus();
         }
 
-        function obtenerValoresMultiples(selector) {
+        function obtenerValoresMultiples(selector, normalizar = true) {
             const valores = [];
             document.querySelectorAll(selector).forEach(inp => {
-                const limpio = Configuracion.normalizar(inp.value);
-                if (limpio !== "") {
-                    valores.push(limpio);
+                const raw = inp.value.trim();
+                if (raw !== "") {
+                    valores.push(normalizar ? Configuracion.normalizar(raw) : raw);
                 }
             });
             return valores;
@@ -738,7 +824,6 @@
             const idsConHistorial = new Set();
             const clavesNaturalesConHistorial = new Set();
 
-            // Si no está activo el modo secreto, filtramos los registros marcados como ocultos
             const historialVisibles = modoSecretoActivo
                 ? registrosHistorial
                 : registrosHistorial.filter(r => !esRegistroOculto(r));
@@ -802,7 +887,6 @@
                             }
                         });
 
-                        // En modo secreto mostramos siempre cada movimiento (incluso si no tuvo cambios) para poder administrarlo
                         if (modoSecretoActivo || eliminado || oculto || cambiados.size > 0) {
                             eventos.push({
                                 registro: regActual,
@@ -1085,10 +1169,33 @@
             return true;
         }
 
+        function actualizarResumenImpresion() {
+            const resumen = document.getElementById("resumenImpresion");
+            const clientes = obtenerValoresMultiples(".input-cliente", false);
+            const desde = document.getElementById("fechaDesde").value.trim();
+            const hasta = document.getElementById("fechaHasta").value.trim();
+            const extintores = obtenerValoresMultiples(".input-extintor", false);
+            const dps = obtenerValoresMultiples(".input-dps", false);
+            const sinCambios = document.getElementById("chkIncluirSinCambios").checked;
+
+            const partes = [];
+            if (clientes.length > 0) partes.push(`<strong>Clientes:</strong> ${clientes.join(", ")}`);
+            if (desde) partes.push(`<strong>Desde:</strong> ${desde}`);
+            if (hasta) partes.push(`<strong>Hasta:</strong> ${hasta}`);
+            if (extintores.length > 0) partes.push(`<strong>N° Extintor:</strong> ${extintores.join(", ")}`);
+            if (dps.length > 0) partes.push(`<strong>N° DPS:</strong> ${dps.join(", ")}`);
+            if (sinCambios) partes.push(`<strong>Incluye sin cambios:</strong> Sí`);
+
+            const ahora = new Date();
+            const fechaImp = `${String(ahora.getDate()).padStart(2, "0")}/${String(ahora.getMonth() + 1).padStart(2, "0")}/${ahora.getFullYear()} ${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+
+            const textoFiltros = partes.length > 0 ? partes.join(" &nbsp;|&nbsp; ") : "Todos los registros";
+            resumen.innerHTML = `<strong>Impreso:</strong> ${fechaImp} &nbsp;|&nbsp; ${textoFiltros}`;
+        }
+
         function aplicarFiltros() {
             cerrarTodosLosClientes();
 
-            // Reconstruimos series según si el modo secreto está activo o no
             seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
 
             const clientesFiltro = obtenerValoresMultiples(".input-cliente");
@@ -1335,6 +1442,17 @@
             }
         }
 
+        function imprimirListado() {
+            const tbody = document.getElementById("cuerpoHistorial");
+            if (!huboBusquedaActiva || tbody.children.length === 0) {
+                alert("Primero realizá una búsqueda para tener registros en pantalla para imprimir.");
+                return;
+            }
+            cerrarTodosLosClientes();
+            actualizarResumenImpresion();
+            window.print();
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
             Configuracion.activarFechas("#fechaDesde, #fechaHasta");
             Configuracion.activarFiltros(SELECTOR_FILTROS);
@@ -1399,6 +1517,7 @@
             });
 
             document.getElementById("btnFiltrar").addEventListener("click", aplicarFiltros);
+            document.getElementById("btnImprimir").addEventListener("click", imprimirListado);
 
             document.getElementById("chkIncluirSinCambios").addEventListener("change", () => {
                 if (huboBusquedaActiva) {
@@ -1429,6 +1548,7 @@
                 cerrarTodosLosClientes();
                 document.getElementById("cuerpoHistorial").innerHTML = "";
                 document.getElementById("panelEstadisticas").style.display = "none";
+                document.getElementById("resumenImpresion").innerHTML = "";
                 actualizarContadorSeleccionados();
                 document.getElementById("estadoConsulta").textContent = "Filtros limpios. Presioná Buscar para consultar.";
             });
