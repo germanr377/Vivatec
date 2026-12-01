@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vivatec - Carga Masiva por Copiar y Pegar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="menu.js"></script>
+    <script src="configuracion.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,.1); }
+        h2 { text-align: center; color: #2c3e50; margin-bottom: 10px; }
+        p.instruction { text-align: center; color: #666; margin-bottom: 20px; font-size: 14px; }
+
+        .form-group { margin-bottom: 15px; position: relative; }
+        .row-controls { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px; }
+        .row-controls .form-group { flex: 1; min-width: 240px; margin-bottom: 0; }
+
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: #555; font-size: 14px; }
+        input[type="text"], select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; box-sizing: border-box; background: #fff; transition: background 0.3s, border-color 0.3s; }
+
+        textarea { width: 100%; height: 110px; padding: 10px; border: 2px dashed #27ae60; border-radius: 4px; font-family: monospace; font-size: 13px; box-sizing: border-box; background: #f9fff9; margin-bottom: 15px; }
+
+        .btn { background: #27ae60; color: white; border: none; padding: 12px 20px; font-size: 15px; font-weight: bold; border-radius: 4px; cursor: pointer; width: 100%; transition: background 0.2s; }
+        .btn:hover { background: #219653; }
+        .btn:disabled { background: #95a5a6; cursor: not-allowed; }
+        .btn-secondary { background: #e67e22; width: auto; padding: 8px 14px; font-size: 13px; }
+        .btn-secondary:hover { background: #d35400; }
+        .btn-volver { background: #7f8c8d; margin-top: 15px; }
+        .btn-volver:hover { background: #626567; }
+
+        .estado-msg { margin-top: 12px; padding: 10px 14px; border-radius: 4px; font-size: 13px; display: none; }
+        .estado-ok { background: #eafaf1; color: #1e8449; border: 1px solid #a9dfbf; display: block; }
+        .estado-warn { background: #fef9e7; color: #9a7d0a; border: 1px solid #f9e79f; display: block; }
+        .estado-err { background: #fdedec; color: #922b21; border: 1px solid #f5b7b1; display: block; }
+
+        #progresoContainer { display: none; margin-top: 15px; background: #e8f8f5; border: 1px solid #27ae60; padding: 12px; border-radius: 4px; text-align: center; }
+        #textoProgreso { font-weight: bold; color: #16a085; font-size: 14px; }
+        .barra-externa { background: #ddd; border-radius: 4px; height: 12px; margin-top: 8px; overflow: hidden; }
+        #barraProgreso { background: #27ae60; width: 0%; height: 100%; transition: width 0.2s; }
+
+        .preview-header { margin-top: 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .preview-actions { display: flex; gap: 10px; align-items: center; }
+
+        .table-container { margin-top: 12px; max-height: 400px; overflow: auto; border: 1px solid #ccc; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; background: #fff; }
+        th, td { padding: 8px 10px; border-bottom: 1px solid #eee; white-space: nowrap; }
+        th { background: #2c3e50; color: white; position: sticky; top: 0; z-index: 1; }
+        tr:hover { background: #f1f1f1; }
+
+        .badge-count { background: #2980b9; color: white; padding: 3px 8px; border-radius: 10px; font-size: 12px; margin-left: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Vivatec - Importación Masiva (Excel ➔ Base de Datos)</h2>
+    <p class="instruction">Seleccioná o escribí un cliente existente, copiá las filas de tu Excel en el orden indicado y pegalas abajo.</p>
+
+    <div class="row-controls">
+        <div class="form-group">
+            <label for="clienteGlobal">Cliente para todos los registros a importar:</label>
+            <input type="text" id="clienteGlobal" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+            <label for="politicaDuplicados">Si un extintor ya existe para este cliente:</label>
+            <select id="politicaDuplicados">
+                <option value="omitir" selected>Omitir duplicados (no repetir N° de extintor)</option>
+                <option value="preguntar">Preguntar por cada duplicado</option>
+                <option value="sobrescribir">Sobrescribir existentes</option>
+            </select>
+        </div>
+    </div>
+
+    <label for="txtPegar">Área de Pegado (Columnas: N° Ext | Tipo | Capacidad | A.Fab | Marca | Vto P.H. | Vto Carga | N° DPS | Puesto | Ubicación):</label>
+    <textarea id="txtPegar" placeholder="Hacé clic acá y apretá Ctrl + V para pegar los datos copiados de Excel..."></textarea>
+
+    <button id="btnProcesar" class="btn" onclick="procesarPegado()">🔍 Procesar y Vista Previa</button>
+    <div id="estadoMsg" class="estado-msg"></div>
+
+    <div id="progresoContainer">
+        <div id="textoProgreso">Subiendo registros... (0%)</div>
+        <div class="barra-externa">
+            <div id="barraProgreso"></div>
+        </div>
+    </div>
+
+    <div class="preview-header">
+        <h3 style="margin: 0;">Vista Previa <span id="contadorRegistros" class="badge-count">0 registros</span></h3>
+        <div class="preview-actions">
+            <button id="btnLimpiar" class="btn btn-secondary" style="display: none;" onclick="limpiarTodo()">🧹 Limpiar</button>
+            <button id="btnSubir" class="btn" style="width: auto; background: #2980b9; display: none;" onclick="subirASupabase()">🚀 Confirmar y Subir a la Base de Datos</button>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table id="tablaPreview">
+            <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th>N° Extintor</th>
+                    <th>Tipo</th>
+                    <th>Capacidad</th>
+                    <th>A. Fab.</th>
+                    <th>Marca</th>
+                    <th>Vto P.H.</th>
+                    <th>Vto Carga</th>
+                    <th>N° DPS</th>
+                    <th>Puesto</th>
+                    <th>Ubicación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="11" style="text-align: center; color: #888; padding: 20px;">Aún no hay datos cargados. Seleccioná el cliente, pegá los datos y procesalos.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <button class="btn btn-volver" onclick="window.location.href='gestion.html'">⬅️ Volver al Panel de Gestión</button>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+
+    const CAMPOS_HISTORIAL = [
+        "cliente",
+        "extintor_numero",
+        "numero_dps",
+        "oblea",
+        "marca",
+        "tipo",
+        "agente_extintor",
+        "capacidad",
+        "ano_fab",
+        "vto_prueb_hidr",
+        "vto_carga",
+        "identificacion_puesto",
+        "ubicacion"
+    ];
+
+    const SELECTOR_CONTROLES = ".row-controls input[type='text'], .row-controls select";
+
+    let _supabase = null;
+    let listaClientesExistentes = [];
+    let datosProcesados = [];
+    let controladorCliente = null;
+
+    function sincronizarEstilosControles() {
+        document.querySelectorAll(SELECTOR_CONTROLES).forEach(el => {
+            Configuracion.aplicarEstiloFiltro(el);
+        });
+    }
+
+    function mostrarEstado(texto, tipo = "ok") {
+        const el = document.getElementById("estadoMsg");
+        el.textContent = texto;
+        el.className = `estado-msg estado-${tipo}`;
+    }
+
+    function buscarClienteRegistrado(valor) {
+        const clave = Configuracion.normalizar(valor);
+        if (!clave) return null;
+        return listaClientesExistentes.find(c => Configuracion.normalizar(c.nombre) === clave) || null;
+    }
+
+    function validarClienteExistente(enfocarSiFalla = true) {
+        const inputCliente = document.getElementById("clienteGlobal");
+        const raw = inputCliente.value.trim();
+
+        if (!raw) {
+            mostrarEstado("Seleccioná o escribí un cliente existente registrado antes de continuar.", "warn");
+            if (enfocarSiFalla) inputCliente.focus();
+            return null;
+        }
+
+        const encontrado = buscarClienteRegistrado(raw);
+        if (!encontrado) {
+            mostrarEstado(`El cliente "${raw}" no existe en la base de datos. Seleccioná uno registrado o dalo de alta primero.`, "err");
+            if (enfocarSiFalla) inputCliente.focus();
+            return null;
+        }
+
+        inputCliente.value = encontrado.nombre;
+        sincronizarEstilosControles();
+        return encontrado.nombre;
+    }
+
+    function limpiarCeldaExcel(val) {
+        if (!val) return "";
+        const s = String(val).replace(/\r/g, "").trim();
+        if (!s || /^#(N\/A|REF!|NAME\?|VALUE!|DIV\/0!|NUM!|NULL!)$/i.test(s)) return "";
+        return s;
+    }
+
+    function normalizarValorComparacion(val) {
+        if (val === null || val === undefined || val === "") return null;
+        if (typeof val === "number") return Number.isNaN(val) ? null : val;
+        return String(val).trim();
+    }
+
+    function huboCambiosEnCampos(anterior, actual) {
+        if (!anterior) return true;
+        return CAMPOS_HISTORIAL.some(campo => {
+            return normalizarValorComparacion(anterior[campo]) !== normalizarValorComparacion(actual[campo]);
+        });
+    }
+
+    async function registrarEnHistorialRevisiones(extintorId, datosRegistro, accion = null) {
+        if (!extintorId) return { error: new Error("Falta extintor_id para historial_revisiones") };
+
+        const payloadHistorial = {
+            extintor_id: extintorId,
+            fecha_revision: new Date().toISOString()
+        };
+
+        if (accion) payloadHistorial.accion = accion;
+
+        CAMPOS_HISTORIAL.forEach(campo => {
+            payloadHistorial[campo] = datosRegistro[campo] ?? null;
+        });
+
+        let { error } = await _supabase
+            .from("historial_revisiones")
+            .insert([payloadHistorial]);
+
+        if (error && accion && /accion/i.test(error.message || "")) {
+            delete payloadHistorial.accion;
+            const retry = await _supabase
+                .from("historial_revisiones")
+                .insert([payloadHistorial]);
+            error = retry.error;
+        }
+
+        return { error };
+    }
+
+    function inicializarBuscadorCliente() {
+        const inputCliente = document.getElementById("clienteGlobal");
+
+        controladorCliente = Configuracion.configurarBuscadorCliente({
+            input: inputCliente,
+            clientes: listaClientesExistentes,
+            onSeleccionar: (c) => {
+                inputCliente.value = c.nombre;
+                sincronizarEstilosControles();
+                document.getElementById("txtPegar").focus();
+            },
+            onRechazarNoRegistrado: (inputEl) => {
+                inputEl.value = "";
+                sincronizarEstilosControles();
+            }
+        });
+    }
+
+    window.addEventListener("load", async () => {
+        Configuracion.activarFiltros(SELECTOR_CONTROLES);
+        inicializarBuscadorCliente();
+
+        try {
+            if (typeof supabase !== "undefined") {
+                _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+                const { data: { session } } = await _supabase.auth.getSession();
+                if (!session) {
+                    window.location.href = "login.html";
+                    return;
+                }
+
+                await cargarClientesGlobales();
+            }
+        } catch (e) {
+            console.warn("Supabase no se pudo inicializar (modo offline):", e);
+            mostrarEstado("No se pudo conectar con Supabase. Verificá tu conexión.", "warn");
+        }
+    });
+
+    async function cargarClientesGlobales() {
+        if (!_supabase) return;
+        const { data, error } = await _supabase
+            .from("clientes")
+            .select("nombre_cliente, razon_social")
+            .order("nombre_cliente", { ascending: true });
+
+        if (!error && data) {
+            listaClientesExistentes = data
+                .filter(item => item.nombre_cliente)
+                .map(item => ({
+                    nombre: item.nombre_cliente.trim(),
+                    razon: item.razon_social ? item.razon_social.trim() : ""
+                }));
+
+            controladorCliente?.actualizarClientes(listaClientesExistentes);
+        }
+    }
+
+    function formatearFechaSQL(fechaWeb) {
+        const limpio = limpiarCeldaExcel(fechaWeb);
+        if (!limpio) return null;
+
+        let anio = "";
+        let mesNum = 0;
+
+        const isoMatch = limpio.match(/^(\d{4})[\/\-](\d{1,2})(?:[\/\-](\d{1,2}))?$/);
+        if (isoMatch) {
+            anio = isoMatch[1];
+            mesNum = parseInt(isoMatch[2], 10);
+        } else {
+            const partes = limpio.replace(/[-\.]/g, "/").split("/").map(p => p.trim());
+            let mesRaw = "";
+
+            if (partes.length === 3) {
+                mesRaw = partes[1];
+                anio = partes[2];
+            } else if (partes.length === 2) {
+                mesRaw = partes[0];
+                anio = partes[1];
+            } else {
+                return null;
+            }
+
+            if (anio.length === 2) {
+                anio = "20" + anio;
+            }
+
+            mesNum = parseInt(mesRaw, 10);
+        }
+
+        const anioNum = parseInt(anio, 10);
+        if (/^\d{4}$/.test(anio) && mesNum >= 1 && mesNum <= 12 && !isNaN(anioNum)) {
+            const ultimoDia = new Date(anioNum, mesNum, 0).getDate();
+            const mesStr = String(mesNum).padStart(2, "0");
+            const diaStr = String(ultimoDia).padStart(2, "0");
+            return `${anio}-${mesStr}-${diaStr}`;
+        }
+
+        return null;
+    }
+
+    function formatearFechaVisual(fechaSQL, rawOriginal = "") {
+        if (!fechaSQL) {
+            return rawOriginal ? `⚠️ ${rawOriginal}` : "-";
+        }
+        const partes = fechaSQL.split("-");
+        if (partes.length !== 3) return fechaSQL;
+        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    function procesarPegado() {
+        controladorCliente?.cerrar();
+
+        const cliente = validarClienteExistente(true);
+        if (!cliente) return;
+
+        const texto = document.getElementById("txtPegar").value.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+        if (!texto) {
+            mostrarEstado("El cuadro de pegado está vacío. Copiá las celdas de Excel y pegalas primero.", "warn");
+            return;
+        }
+
+        const lineas = texto.split("\n");
+        datosProcesados = [];
+        const vistosEnPegado = new Set();
+        const duplicadosEnPegado = [];
+        const tbody = document.querySelector("#tablaPreview tbody");
+        tbody.innerHTML = "";
+
+        lineas.forEach(linea => {
+            const columnas = linea.split("\t");
+            const extNum = limpiarCeldaExcel(columnas[0]);
+
+            if (extNum) {
+                const claveExt = Configuracion.normalizar(extNum);
+                if (vistosEnPegado.has(claveExt)) {
+                    duplicadosEnPegado.push(extNum);
+                    return;
+                }
+                vistosEnPegado.add(claveExt);
+
+                const cap = limpiarCeldaExcel(columnas[2]);
+                const anioFabRaw = limpiarCeldaExcel(columnas[3]);
+                const vtoPhRaw = limpiarCeldaExcel(columnas[5]);
+                const vtoCargaRaw = limpiarCeldaExcel(columnas[6]);
+                const numDpsRaw = limpiarCeldaExcel(columnas[7]);
+                const puestoRaw = limpiarCeldaExcel(columnas[8]);
+                const ubicacionRaw = limpiarCeldaExcel(columnas[9]);
+
+                const item = {
+                    cliente: cliente,
+                    extintor_numero: extNum,
+                    tipo: limpiarCeldaExcel(columnas[1]).toUpperCase(),
+                    capacidad: cap,
+                    ano_fab: anioFabRaw && /^\d{4}$/.test(anioFabRaw) ? parseInt(anioFabRaw, 10) : null,
+                    marca: limpiarCeldaExcel(columnas[4]).toUpperCase(),
+                    vto_prueb_hidr: formatearFechaSQL(vtoPhRaw),
+                    vto_carga: formatearFechaSQL(vtoCargaRaw),
+                    numero_dps: numDpsRaw || null,
+                    identificacion_puesto: puestoRaw && /^-?\d+$/.test(puestoRaw) ? parseInt(puestoRaw, 10) : null,
+                    ubicacion: ubicacionRaw
+                };
+
+                datosProcesados.push(item);
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><b>${item.cliente}</b></td>
+                    <td>${item.extintor_numero}</td>
+                    <td>${item.tipo || "-"}</td>
+                    <td>${item.capacidad || "-"}</td>
+                    <td>${item.ano_fab || "-"}</td>
+                    <td>${item.marca || "-"}</td>
+                    <td>${formatearFechaVisual(item.vto_prueb_hidr, vtoPhRaw)}</td>
+                    <td>${formatearFechaVisual(item.vto_carga, vtoCargaRaw)}</td>
+                    <td>${item.numero_dps || "-"}</td>
+                    <td>${item.identificacion_puesto ?? "-"}</td>
+                    <td>${item.ubicacion || "-"}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+
+        document.getElementById("contadorRegistros").textContent = `${datosProcesados.length} registros listos`;
+        document.getElementById("btnLimpiar").style.display = datosProcesados.length > 0 ? "inline-block" : "none";
+        document.getElementById("btnSubir").style.display = datosProcesados.length > 0 ? "inline-block" : "none";
+
+        if (datosProcesados.length > 0) {
+            if (duplicadosEnPegado.length > 0) {
+                mostrarEstado(
+                    `Se procesaron ${datosProcesados.length} registros para "${cliente}". Se omitieron ${duplicadosEnPegado.length} N° de extintor repetidos dentro del pegado (${duplicadosEnPegado.join(", ")}).`,
+                    "warn"
+                );
+            } else {
+                mostrarEstado(`Se procesaron ${datosProcesados.length} registros para "${cliente}". Revisá la vista previa antes de confirmar.`, "ok");
+            }
+        } else {
+            mostrarEstado("No se pudieron reconocer filas válidas. Verificá que la primera columna tenga el N° de extintor.", "warn");
+        }
+    }
+
+    function limpiarTodo() {
+        document.getElementById("txtPegar").value = "";
+        document.getElementById("btnSubir").style.display = "none";
+        document.getElementById("btnLimpiar").style.display = "none";
+        document.getElementById("estadoMsg").style.display = "none";
+        datosProcesados = [];
+        document.getElementById("contadorRegistros").textContent = "0 registros";
+        document.querySelector("#tablaPreview tbody").innerHTML = `<tr><td colspan="11" style="text-align: center; color: #888; padding: 20px;">Aún no hay datos cargados. Seleccioná el cliente, pegá los datos y procesalos.</td></tr>`;
+    }
+
+    async function subirASupabase() {
+        if (datosProcesados.length === 0) return;
+
+        const cliente = validarClienteExistente(true);
+        if (!cliente) return;
+
+        if (!_supabase) {
+            mostrarEstado("No hay conexión con Supabase. Verificá tu conexión a internet.", "err");
+            return;
+        }
+
+        const politica = document.getElementById("politicaDuplicados").value;
+        const confirmar = confirm(`¿Confirmás la subida de ${datosProcesados.length} extintores para "${cliente}"?`);
+        if (!confirmar) return;
+
+        const progresoContainer = document.getElementById("progresoContainer");
+        const textoProgreso = document.getElementById("textoProgreso");
+        const barraProgreso = document.getElementById("barraProgreso");
+        const btnSubir = document.getElementById("btnSubir");
+        const btnProcesar = document.getElementById("btnProcesar");
+
+        progresoContainer.style.display = "block";
+        btnSubir.disabled = true;
+        btnProcesar.disabled = true;
+
+        let insertados = 0;
+        let actualizados = 0;
+        let omitidos = 0;
+        let errores = 0;
+        let erroresHistorial = 0;
+        const total = datosProcesados.length;
+
+        try {
+            for (let i = 0; i < total; i++) {
+                const item = { ...datosProcesados[i], cliente };
+                const actual = i + 1;
+                const porcentaje = Math.round((actual / total) * 100);
+                textoProgreso.textContent = `Procesando registro ${actual} de ${total} (${porcentaje}%)`;
+                barraProgreso.style.width = porcentaje + "%";
+
+                const { data: existente, error: errBusqueda } = await _supabase
+                    .from("extintores")
+                    .select("*")
+                    .eq("cliente", item.cliente)
+                    .eq("extintor_numero", item.extintor_numero)
+                    .limit(1);
+
+                if (errBusqueda) {
+                    console.error("Error al buscar duplicado:", errBusqueda);
+                    errores++;
+                    continue;
+                }
+
+                if (existente && existente.length > 0) {
+                    const regAnterior = existente[0];
+                    let decidirSobrescribir = false;
+
+                    if (politica === "sobrescribir") {
+                        decidirSobrescribir = true;
+                    } else if (politica === "omitir") {
+                        decidirSobrescribir = false;
+                    } else {
+                        decidirSobrescribir = confirm(`⚠️ El extintor N° ${item.extintor_numero} ya existe para "${item.cliente}".\n\n¿Querés SOBRESCRIBIRLO?`);
+                    }
+
+                    if (decidirSobrescribir) {
+                        const { error: errUpdate } = await _supabase
+                            .from("extintores")
+                            .update(item)
+                            .eq("id", regAnterior.id);
+
+                        if (!errUpdate) {
+                            actualizados++;
+                            if (huboCambiosEnCampos(regAnterior, item)) {
+                                const registroCompleto = { ...regAnterior, ...item };
+                                const histRes = await registrarEnHistorialRevisiones(regAnterior.id, registroCompleto);
+                                if (histRes.error) {
+                                    console.error("Error al registrar actualización en historial_revisiones:", histRes.error);
+                                    erroresHistorial++;
+                                }
+                            }
+                        } else {
+                            console.error("Error al actualizar:", errUpdate);
+                            errores++;
+                        }
+                    } else {
+                        omitidos++;
+                    }
+                } else {
+                    const { data: nuevoReg, error: errInsert } = await _supabase
+                        .from("extintores")
+                        .insert([item])
+                        .select()
+                        .single();
+
+                    if (!errInsert && nuevoReg) {
+                        insertados++;
+                        const histRes = await registrarEnHistorialRevisiones(nuevoReg.id, nuevoReg, "ALTA");
+                        if (histRes.error) {
+                            console.error("Error al registrar alta en historial_revisiones:", histRes.error);
+                            erroresHistorial++;
+                        }
+                    } else {
+                        console.error("Error al insertar:", errInsert);
+                        errores++;
+                    }
+                }
+            }
+
+            progresoContainer.style.display = "none";
+            barraProgreso.style.width = "0%";
+            btnSubir.disabled = false;
+            btnProcesar.disabled = false;
+
+            const avisoHist = erroresHistorial ? ` | Avisos historial: ${erroresHistorial}` : "";
+            mostrarEstado(
+                `Importación finalizada — Nuevos: ${insertados} | Actualizados: ${actualizados} | Omitidos: ${omitidos}${errores ? ` | Errores: ${errores}` : ""}${avisoHist}`,
+                errores || erroresHistorial ? "warn" : "ok"
+            );
+
+            document.getElementById("clienteGlobal").value = "";
+            sincronizarEstilosControles();
+            limpiarTodo();
+            await cargarClientesGlobales();
+            document.getElementById("clienteGlobal").focus();
+
+        } catch (err) {
+            console.error("Error general al importar:", err);
+            progresoContainer.style.display = "none";
+            btnSubir.disabled = false;
+            btnProcesar.disabled = false;
+            mostrarEstado("Hubo un error al subir los datos a Supabase. Revisá la consola o tu conexión.", "err");
+        }
+    }
+</script>
+
+</body>
+</html>
