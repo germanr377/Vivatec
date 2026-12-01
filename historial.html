@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial - VIVATEC</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="menu.js"></script>
+    <script src="configuracion.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f4f6f9;
+            color: #2c3e50;
+            margin: 0;
+            padding: 15px;
+        }
+        .container {
+            max-width: 1550px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 22px;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 10px;
+            user-select: none;
+        }
+        .filtros-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 12px;
+            align-items: start;
+            margin-bottom: 14px;
+        }
+        .col-compacta {
+            grid-column: span 2;
+        }
+        .col-cliente {
+            grid-column: span 4;
+        }
+        @media (max-width: 950px) {
+            .col-compacta {
+                grid-column: span 6;
+            }
+            .col-cliente {
+                grid-column: span 12;
+            }
+        }
+        @media (max-width: 560px) {
+            .col-compacta,
+            .col-cliente {
+                grid-column: span 12;
+            }
+        }
+        .campo-grupo {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        label {
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #34495e;
+            white-space: nowrap;
+        }
+        input[type="text"] {
+            height: 34px;
+            padding: 5px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 13px;
+            width: 100%;
+            transition: background 0.3s, border-color 0.3s;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #2980b9;
+        }
+        .fila-con-mas {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            position: relative;
+        }
+        .btn-mas {
+            height: 34px;
+            min-width: 32px;
+            border: 1px solid #2980b9;
+            background-color: #2980b9;
+            color: #fff;
+            font-size: 17px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0;
+        }
+        .btn-mas:hover {
+            background-color: #1f6391;
+        }
+        .extras-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .extra-item {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            position: relative;
+        }
+        .btn-quitar {
+            height: 32px;
+            min-width: 30px;
+            border: 1px solid #e74c3c;
+            background-color: #fff;
+            color: #e74c3c;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 0;
+        }
+        .btn-quitar:hover {
+            background-color: #e74c3c;
+            color: #fff;
+        }
+
+        /* Grilla de filtros por tipo de movimiento */
+        .panel-tipos-movimiento {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+        }
+        .tipos-mov-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .tipos-mov-titulo {
+            font-size: 12px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .check-maestro {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #1f4e78;
+            cursor: pointer;
+            user-select: none;
+            margin: 0;
+        }
+        .check-maestro input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            cursor: pointer;
+        }
+        .grilla-tipos-mov {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+            gap: 6px 10px;
+        }
+        .item-tipo-mov {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 7px;
+            background-color: #fff;
+            border: 1px solid #dce1e7;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: normal;
+            color: #34495e;
+            cursor: pointer;
+            user-select: none;
+            margin: 0;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+        .item-tipo-mov:hover {
+            background-color: #eef6fc;
+            border-color: #93c5fd;
+        }
+        .item-tipo-mov.activo {
+            background-color: #eff6ff;
+            border-color: #60a5fa;
+            color: #1e3a8a;
+            font-weight: bold;
+        }
+        .item-tipo-mov input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .acciones-filtro {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn {
+            height: 35px;
+            padding: 0 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .btn-buscar {
+            background-color: #2980b9;
+            color: #fff;
+        }
+        .btn-limpiar {
+            background-color: #95a5a6;
+            color: #fff;
+        }
+        .btn-imprimir {
+            background-color: #34495e;
+            color: #fff;
+        }
+        .btn-imprimir:hover {
+            background-color: #243342;
+        }
+        .opcion-check {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 35px;
+            padding: 0 12px;
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            color: #34495e;
+            user-select: none;
+        }
+        .opcion-check input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        /* Menú secreto */
+        .panel-secreto {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background-color: #2c3e50;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 5px;
+            margin-bottom: 12px;
+        }
+        .panel-secreto-acciones {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-secreto-info {
+            font-size: 12px;
+            color: #ecf0f1;
+            margin-right: 6px;
+        }
+        .btn-ocultar-reg {
+            background-color: #6c757d;
+            color: #fff;
+        }
+        .btn-ocultar-reg:hover:not(:disabled) {
+            background-color: #5a6268;
+        }
+        .btn-quitar-oculto {
+            background-color: #27ae60;
+            color: #fff;
+        }
+        .btn-quitar-oculto:hover:not(:disabled) {
+            background-color: #219150;
+        }
+        .btn-borrar-reg {
+            background-color: #c0392b;
+            color: #fff;
+        }
+        .btn-borrar-reg:hover:not(:disabled) {
+            background-color: #a93226;
+        }
+        .btn-cerrar-secreto {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.4);
+            color: #fff;
+            height: 30px;
+            width: 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            line-height: 1;
+        }
+        .btn-cerrar-secreto:hover {
+            background-color: rgba(255,255,255,0.15);
+        }
+
+        .resumen-impresion {
+            display: none;
+            font-size: 11px;
+            color: #333;
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            background-color: #f8f9fa;
+        }
+
+        .estadisticas-bar {
+            display: none;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .stat-card {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            border-radius: 5px;
+            border: 1px solid #d5dce4;
+            background-color: #f8fafc;
+            font-size: 12px;
+            color: #2c3e50;
+        }
+        .stat-card strong {
+            font-size: 14px;
+            color: #1f4e78;
+        }
+        .stat-card.stat-gris strong {
+            color: #495057;
+        }
+        .estado-info {
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        .tabla-wrapper {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        th, td {
+            border: 1px solid #dce1e7;
+            padding: 7px 9px;
+            text-align: left;
+            white-space: nowrap;
+        }
+        th {
+            background-color: #2c3e50;
+            color: #fff;
+        }
+        th.col-check-secreto,
+        td.col-check-secreto {
+            text-align: center;
+            width: 36px;
+            padding: 4px;
+        }
+        .chk-fila-secreto,
+        #chkSeleccionarTodos {
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+            margin: 0;
+        }
+        tr:nth-child(even) {
+            background-color: #f9fbfd;
+        }
+        .fila-inicial {
+            background-color: #f8f9fa;
+        }
+        .fila-sin-cambios td {
+            background-color: #e9ecef !important;
+            color: #495057 !important;
+        }
+        .fila-eliminada td {
+            background-color: #f8d7da !important;
+            color: #721c24 !important;
+        }
+        .fila-oculta td {
+            background-color: #f3e8ff !important;
+            color: #4a1d7a !important;
+        }
+        .celda-cambio {
+            background-color: #d4edda !important;
+            color: #155724 !important;
+            font-weight: bold;
+        }
+        .badge-nuevo {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #d4edda;
+            color: #155724;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            vertical-align: middle;
+        }
+        .badge-sin-cambios {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #ced4da;
+            color: #343a40;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            vertical-align: middle;
+        }
+        .badge-eliminado {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #e2a8ae;
+            color: #611219;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            vertical-align: middle;
+        }
+        .badge-oculto {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #d8b4fe;
+            color: #4a1d7a;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            vertical-align: middle;
+        }
+
+        /* Estilos de impresión */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background-color: #fff;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container {
+                max-width: 100%;
+                box-shadow: none;
+                padding: 0;
+                border-radius: 0;
+            }
+            #menu-compartido,
+            .filtros-grid,
+            .panel-tipos-movimiento,
+            .acciones-filtro,
+            .panel-secreto,
+            .col-check-secreto {
+                display: none !important;
+            }
+            .resumen-impresion {
+                display: block !important;
+            }
+            h1 {
+                font-size: 16px;
+                margin-bottom: 6px;
+                padding-bottom: 6px;
+            }
+            .estadisticas-bar {
+                margin-bottom: 8px;
+                gap: 6px;
+            }
+            .stat-card {
+                padding: 4px 8px;
+                font-size: 10px;
+            }
+            .stat-card strong {
+                font-size: 11px;
+            }
+            .estado-info {
+                font-size: 10px;
+                margin-bottom: 6px;
+            }
+            .tabla-wrapper {
+                overflow: visible;
+            }
+            table {
+                font-size: 9px;
+            }
+            th, td {
+                padding: 4px 5px;
+                white-space: normal;
+            }
+            thead {
+                display: table-header-group;
+            }
+            tr {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="menu-compartido"></div>
+
+        <h1 id="tituloHistorial">Historial de Revisiones</h1>
+
+        <div class="filtros-grid">
+            <div class="campo-grupo col-cliente">
+                <label for="clientePrincipal">Clientes</label>
+                <div class="fila-con-mas">
+                    <input type="text" id="clientePrincipal" class="input-cliente" autocomplete="off">
+                    <button type="button" id="btnMasCliente" class="btn-mas" title="Agregar otro cliente">+</button>
+                </div>
+                <div id="clientesExtras" class="extras-vertical"></div>
+            </div>
+
+            <div class="campo-grupo col-compacta">
+                <label for="fechaDesde">Desde (dd/mm/aaaa)</label>
+                <input type="text" id="fechaDesde" class="input-fecha-ddmmaaaa" autocomplete="off">
+            </div>
+
+            <div class="campo-grupo col-compacta">
+                <label for="fechaHasta">Hasta (dd/mm/aaaa)</label>
+                <input type="text" id="fechaHasta" class="input-fecha-ddmmaaaa" autocomplete="off">
+            </div>
+
+            <div class="campo-grupo col-compacta">
+                <label for="extintorPrincipal">N° Extintor</label>
+                <div class="fila-con-mas">
+                    <input type="text" id="extintorPrincipal" class="input-extintor" autocomplete="off">
+                    <button type="button" id="btnMasExtintor" class="btn-mas" title="Agregar otro N° de Extintor">+</button>
+                </div>
+                <div id="extintoresExtras" class="extras-vertical"></div>
+            </div>
+
+            <div class="campo-grupo col-compacta">
+                <label for="dpsPrincipal">N° DPS</label>
+                <div class="fila-con-mas">
+                    <input type="text" id="dpsPrincipal" class="input-dps" autocomplete="off">
+                    <button type="button" id="btnMasDps" class="btn-mas" title="Agregar otro N° DPS">+</button>
+                </div>
+                <div id="dpsExtras" class="extras-vertical"></div>
+            </div>
+        </div>
+
+        <div class="panel-tipos-movimiento">
+            <div class="tipos-mov-header">
+                <span class="tipos-mov-titulo">Movimientos a mostrar:</span>
+                <label class="check-maestro" for="chkTodosMovimientos">
+                    <input type="checkbox" id="chkTodosMovimientos" checked>
+                    Marcar / Desmarcar todos
+                </label>
+            </div>
+            <div id="grillaTiposMov" class="grilla-tipos-mov"></div>
+        </div>
+
+        <div class="acciones-filtro">
+            <button type="button" id="btnFiltrar" class="btn btn-buscar">Buscar</button>
+            <button type="button" id="btnLimpiar" class="btn btn-limpiar">Limpiar filtros</button>
+            <button type="button" id="btnImprimir" class="btn btn-imprimir">Imprimir</button>
+            <label class="opcion-check" for="chkIncluirSinCambios">
+                <input type="checkbox" id="chkIncluirSinCambios">
+                Incluir extintores sin cambios
+            </label>
+        </div>
+
+        <!-- Menú secreto (se abre con 5 toques en el título) -->
+        <div id="panelSecreto" class="panel-secreto">
+            <div class="panel-secreto-acciones">
+                <span class="panel-secreto-info" id="contadorSeleccionados">0 seleccionados</span>
+                <button type="button" id="btnSecOcultar" class="btn btn-ocultar-reg">Ocultar</button>
+                <button type="button" id="btnSecQuitarOculto" class="btn btn-quitar-oculto">Quitar de oculto</button>
+                <button type="button" id="btnSecBorrar" class="btn btn-borrar-reg">Borrar</button>
+            </div>
+            <button type="button" id="btnCerrarSecreto" class="btn-cerrar-secreto" title="Cerrar menú">×</button>
+        </div>
+
+        <div id="resumenImpresion" class="resumen-impresion"></div>
+
+        <div id="panelEstadisticas" class="estadisticas-bar">
+            <div class="stat-card">
+                <span>Extintores con cambios DPS:</span>
+                <strong id="statCambioDps">0</strong>
+            </div>
+            <div class="stat-card">
+                <span>Extintores cambio fecha PH:</span>
+                <strong id="statCambioPh">0</strong>
+            </div>
+            <div class="stat-card stat-gris">
+                <span>Extintores sin cambios:</span>
+                <strong id="statSinCambios">0</strong>
+            </div>
+        </div>
+
+        <div id="estadoConsulta" class="estado-info">Preparando consulta...</div>
+
+        <div class="tabla-wrapper">
+            <table>
+                <thead>
+                    <tr id="encabezadoTabla">
+                        <th class="col-check-secreto" id="thCheckSecreto" style="display: none;">
+                            <input type="checkbox" id="chkSeleccionarTodos" title="Seleccionar todos">
+                        </th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>N° Extintor</th>
+                        <th>N° DPS</th>
+                        <th>Oblea</th>
+                        <th>Marca</th>
+                        <th>Tipo</th>
+                        <th>Agente Extintor</th>
+                        <th>Capacidad</th>
+                        <th>Año Fab.</th>
+                        <th>Vto. Prueba Hidr.</th>
+                        <th>Vto. Carga</th>
+                        <th>Puesto</th>
+                        <th>Ubicación</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoHistorial"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const SELECTOR_FILTROS = ".filtros-grid input[type='text']";
+
+        let registrosHistorialCrudos = [];
+        let registrosExtintoresCrudos = [];
+        let seriesPorExtintor = [];
+        let extintoresActivosSinHistorial = [];
+        let listaClientesUnicos = [];
+        let huboBusquedaActiva = false;
+        let modoSecretoActivo = false;
+        const controladoresCliente = [];
+
+        const CAMPOS_COMPARABLES = [
+            "extintor_numero",
+            "numero_dps",
+            "oblea",
+            "marca",
+            "tipo",
+            "agente_extintor",
+            "capacidad",
+            "ano_fab",
+            "vto_prueb_hidr",
+            "vto_carga",
+            "identificacion_puesto",
+            "ubicacion"
+        ];
+
+        const OPCIONES_TIPO_MOVIMIENTO = [
+            { id: "NUEVO", etiqueta: "Nuevo (Alta)" },
+            { id: "ELIMINADO", etiqueta: "Eliminado (Baja)" },
+            { id: "numero_dps", etiqueta: "Cambio N° DPS" },
+            { id: "vto_prueb_hidr", etiqueta: "Cambio Vto. PH" },
+            { id: "vto_carga", etiqueta: "Cambio Vto. Carga" },
+            { id: "oblea", etiqueta: "Cambio Oblea" },
+            { id: "extintor_numero", etiqueta: "Cambio N° Extintor" },
+            { id: "marca", etiqueta: "Cambio Marca" },
+            { id: "tipo", etiqueta: "Cambio Tipo" },
+            { id: "agente_extintor", etiqueta: "Cambio Agente" },
+            { id: "capacidad", etiqueta: "Cambio Capacidad" },
+            { id: "ano_fab", etiqueta: "Cambio Año Fab." },
+            { id: "identificacion_puesto", etiqueta: "Cambio Puesto" },
+            { id: "ubicacion", etiqueta: "Cambio Ubicación" }
+        ];
+
+        function inicializarGrillaTiposMovimiento() {
+            const contenedor = document.getElementById("grillaTiposMov");
+            contenedor.innerHTML = "";
+
+            OPCIONES_TIPO_MOVIMIENTO.forEach(op => {
+                const label = document.createElement("label");
+                label.className = "item-tipo-mov activo";
+                label.setAttribute("for", "chkMov_" + op.id);
+
+                const chk = document.createElement("input");
+                chk.type = "checkbox";
+                chk.id = "chkMov_" + op.id;
+                chk.className = "chk-tipo-mov";
+                chk.value = op.id;
+                chk.checked = true;
+
+                const span = document.createElement("span");
+                span.textContent = op.etiqueta;
+
+                label.appendChild(chk);
+                label.appendChild(span);
+                contenedor.appendChild(label);
+            });
+        }
+
+        function sincronizarEstadoVisualTiposMovimiento() {
+            const checkboxes = Array.from(document.querySelectorAll(".chk-tipo-mov"));
+            const chkMaestro = document.getElementById("chkTodosMovimientos");
+            let marcados = 0;
+
+            checkboxes.forEach(chk => {
+                const label = chk.closest(".item-tipo-mov");
+                if (chk.checked) {
+                    marcados++;
+                    label?.classList.add("activo");
+                } else {
+                    label?.classList.remove("activo");
+                }
+            });
+
+            if (marcados === 0) {
+                chkMaestro.checked = false;
+                chkMaestro.indeterminate = false;
+            } else if (marcados === checkboxes.length) {
+                chkMaestro.checked = true;
+                chkMaestro.indeterminate = false;
+            } else {
+                chkMaestro.checked = false;
+                chkMaestro.indeterminate = true;
+            }
+        }
+
+        function obtenerFiltroTiposMovimiento() {
+            const checkboxes = Array.from(document.querySelectorAll(".chk-tipo-mov"));
+            const seleccionados = new Set();
+            checkboxes.forEach(chk => {
+                if (chk.checked) seleccionados.add(chk.value);
+            });
+            return {
+                todosMarcados: seleccionados.size === checkboxes.length,
+                ningunoMarcado: seleccionados.size === 0,
+                seleccionados
+            };
+        }
+
+        function eventoCoincideConTiposSeleccionados(ev, filtroMov) {
+            if (filtroMov.todosMarcados) return true;
+            if (filtroMov.ningunoMarcado) return false;
+
+            if (ev.esNuevo && filtroMov.seleccionados.has("NUEVO")) return true;
+            if (ev.esEliminado && filtroMov.seleccionados.has("ELIMINADO")) return true;
+
+            if (ev.camposCambiados && ev.camposCambiados.size > 0) {
+                for (const campo of ev.camposCambiados) {
+                    if (filtroMov.seleccionados.has(campo)) return true;
+                }
+            }
+
+            return false;
+        }
+
+        function sincronizarEstilosFiltros() {
+            document.querySelectorAll(SELECTOR_FILTROS).forEach(el => {
+                Configuracion.aplicarEstiloFiltro(el);
+            });
+        }
+
+        function obtenerValorFechaCruda(reg) {
+            return reg.fecha_revision || reg.fecha || reg.fecha_movimiento || reg.fecha_registro || null;
+        }
+
+        function convertirFechaAObjeto(valorFecha) {
+            if (!valorFecha) return null;
+            if (valorFecha instanceof Date) {
+                return isNaN(valorFecha.getTime()) ? null : valorFecha;
+            }
+            const str = String(valorFecha).trim();
+
+            const matchISO = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+            if (matchISO) {
+                const a = parseInt(matchISO[1], 10);
+                const m = parseInt(matchISO[2], 10) - 1;
+                const d = parseInt(matchISO[3], 10);
+                const dt = new Date(a, m, d, 0, 0, 0, 0);
+                return isNaN(dt.getTime()) ? null : dt;
+            }
+
+            const matchDDMM = /^(\d{2})\/(\d{2})\/(\d{2,4})$/.exec(str);
+            if (matchDDMM) {
+                const d = parseInt(matchDDMM[1], 10);
+                const m = parseInt(matchDDMM[2], 10) - 1;
+                const anioRaw = parseInt(matchDDMM[3], 10);
+                const a = matchDDMM[3].length === 2 ? 2000 + anioRaw : anioRaw;
+                const dt = new Date(a, m, d, 0, 0, 0, 0);
+                return isNaN(dt.getTime()) ? null : dt;
+            }
+
+            const isoNormalizado = str.replace(" ", "T");
+            const dt = new Date(isoNormalizado);
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+
+        function formatearFechaDDMMAAAA(valorFecha) {
+            if (valorFecha === null || valorFecha === undefined || String(valorFecha).trim() === "") {
+                return "-";
+            }
+            const fecha = convertirFechaAObjeto(valorFecha);
+            if (!fecha) return String(valorFecha);
+
+            const dia = String(fecha.getDate()).padStart(2, "0");
+            const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+            const anio = fecha.getFullYear();
+            return `${dia}/${mes}/${anio}`;
+        }
+
+        function formatearFechaHoraDDMMAAAA(valorFecha) {
+            if (valorFecha === null || valorFecha === undefined || String(valorFecha).trim() === "") {
+                return "-";
+            }
+            const fecha = convertirFechaAObjeto(valorFecha);
+            if (!fecha) return String(valorFecha);
+
+            const dia = String(fecha.getDate()).padStart(2, "0");
+            const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+            const anio = fecha.getFullYear();
+            const horas = String(fecha.getHours()).padStart(2, "0");
+            const minutos = String(fecha.getMinutes()).padStart(2, "0");
+            return `${dia}/${mes}/${anio} ${horas}:${minutos}`;
+        }
+
+        function parsearFechaDDMMAAAA(texto, finDeDia = false) {
+            const match = /^(\d{2})\/(\d{2})\/(\d{2,4})$/.exec(texto.trim());
+            if (!match) return null;
+
+            const dia = parseInt(match[1], 10);
+            const mes = parseInt(match[2], 10) - 1;
+            const anioRaw = parseInt(match[3], 10);
+            const anio = match[3].length === 2 ? 2000 + anioRaw : anioRaw;
+
+            const fecha = finDeDia
+                ? new Date(anio, mes, dia, 23, 59, 59, 999)
+                : new Date(anio, mes, dia, 0, 0, 0, 0);
+
+            if (
+                fecha.getFullYear() !== anio ||
+                fecha.getMonth() !== mes ||
+                fecha.getDate() !== dia
+            ) {
+                return null;
+            }
+            return fecha;
+        }
+
+        function registrarBuscadorCliente(input) {
+            const ctrl = Configuracion.configurarBuscadorCliente({
+                input,
+                clientes: listaClientesUnicos,
+                onSeleccionar: (c) => {
+                    input.value = c.nombre;
+                    Configuracion.aplicarEstiloFiltro(input);
+                },
+                onRechazarNoRegistrado: () => {}
+            });
+            controladoresCliente.push(ctrl);
+        }
+
+        function cerrarTodosLosClientes() {
+            controladoresCliente.forEach(ctrl => ctrl?.cerrar());
+        }
+
+        function agregarCuadritoExtra(contenedorId, claseInput, conPredictivo = false) {
+            const contenedor = document.getElementById(contenedorId);
+            const fila = document.createElement("div");
+            fila.className = "extra-item";
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = claseInput;
+            input.autocomplete = "off";
+
+            const btnQuitar = document.createElement("button");
+            btnQuitar.type = "button";
+            btnQuitar.className = "btn-quitar";
+            btnQuitar.textContent = "×";
+            btnQuitar.title = "Quitar";
+            btnQuitar.addEventListener("click", () => {
+                fila.remove();
+            });
+
+            fila.appendChild(input);
+            fila.appendChild(btnQuitar);
+
+            if (conPredictivo) {
+                registrarBuscadorCliente(input);
+            } else {
+                input.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter") {
+                        e.preventDefault();
+                        aplicarFiltros();
+                    }
+                });
+            }
+
+            contenedor.appendChild(fila);
+            input.focus();
+        }
+
+        function obtenerValoresMultiples(selector, normalizar = true) {
+            const valores = [];
+            document.querySelectorAll(selector).forEach(inp => {
+                const raw = inp.value.trim();
+                if (raw !== "") {
+                    valores.push(normalizar ? Configuracion.normalizar(raw) : raw);
+                }
+            });
+            return valores;
+        }
+
+        function textoLimpio(valor) {
+            if (valor === null || valor === undefined || String(valor).trim() === "") {
+                return "-";
+            }
+            return String(valor).trim();
+        }
+
+        function esRegistroEliminado(reg) {
+            const accion = String(reg.accion || reg.estado_movimiento || reg.tipo_movimiento || "").trim().toUpperCase();
+            return accion === "ELIMINADO" || accion === "BAJA";
+        }
+
+        function esRegistroOculto(reg) {
+            return reg.oculto === true || reg.oculto === "true" || reg.oculto === 1;
+        }
+
+        function valorNormalizadoCampo(reg, campo) {
+            if (campo === "cliente") {
+                return textoLimpio(reg.cliente || reg.nombre_cliente || reg.razon_social);
+            }
+            if (campo === "extintor_numero") {
+                return textoLimpio(reg.extintor_numero || reg.numero_extintor || reg.nro_extintor || reg.extintor);
+            }
+            if (campo === "numero_dps") {
+                return textoLimpio(reg.numero_dps || reg.dps);
+            }
+            if (campo === "identificacion_puesto") {
+                return textoLimpio(reg.identificacion_puesto ?? reg.puesto);
+            }
+            if (campo === "ubicacion") {
+                return textoLimpio(reg.ubicacion);
+            }
+            if (campo === "vto_prueb_hidr" || campo === "vto_carga") {
+                return formatearFechaDDMMAAAA(reg[campo]);
+            }
+            return textoLimpio(reg[campo]);
+        }
+
+        function claveNaturalExtintor(reg) {
+            const ext = valorNormalizadoCampo(reg, "extintor_numero");
+            const cli = Configuracion.normalizar(valorNormalizadoCampo(reg, "cliente"));
+            if (ext !== "-") {
+                return "ext:" + cli + "|" + Configuracion.normalizar(ext);
+            }
+            return null;
+        }
+
+        function claveAgrupacionExtintor(reg) {
+            if (reg.extintor_id !== undefined && reg.extintor_id !== null && String(reg.extintor_id).trim() !== "") {
+                return "id:" + String(reg.extintor_id).trim();
+            }
+            const claveNat = claveNaturalExtintor(reg);
+            if (claveNat) return claveNat;
+            return "reg:" + String(reg.id || Math.random());
+        }
+
+        function construirSeriesCronologicas(registrosHistorial, registrosExtintores) {
+            const grupos = new Map();
+            const idsConHistorial = new Set();
+            const clavesNaturalesConHistorial = new Set();
+
+            const historialVisibles = modoSecretoActivo
+                ? registrosHistorial
+                : registrosHistorial.filter(r => !esRegistroOculto(r));
+
+            historialVisibles.forEach((reg, idx) => {
+                if (reg.extintor_id !== undefined && reg.extintor_id !== null && String(reg.extintor_id).trim() !== "") {
+                    idsConHistorial.add(String(reg.extintor_id).trim());
+                }
+                const cNat = claveNaturalExtintor(reg);
+                if (cNat) clavesNaturalesConHistorial.add(cNat);
+
+                const clave = claveAgrupacionExtintor(reg);
+                if (!grupos.has(clave)) {
+                    grupos.set(clave, []);
+                }
+                grupos.get(clave).push({
+                    reg,
+                    idxOriginal: idx,
+                    fechaObj: convertirFechaAObjeto(obtenerValorFechaCruda(reg))
+                });
+            });
+
+            const series = [];
+
+            grupos.forEach(listaItems => {
+                listaItems.sort((a, b) => {
+                    const ta = a.fechaObj ? a.fechaObj.getTime() : 0;
+                    const tb = b.fechaObj ? b.fechaObj.getTime() : 0;
+                    if (ta !== tb) return ta - tb;
+                    return a.idxOriginal - b.idxOriginal;
+                });
+
+                const eventos = [];
+
+                listaItems.forEach((item, pos) => {
+                    const regActual = item.reg;
+                    const eliminado = esRegistroEliminado(regActual);
+                    const oculto = esRegistroOculto(regActual);
+
+                    if (pos === 0) {
+                        eventos.push({
+                            registro: regActual,
+                            esInicial: !eliminado,
+                            esNuevo: !eliminado,
+                            esEliminado: eliminado,
+                            esOculto: oculto,
+                            esCambio: false,
+                            camposCambiados: new Set(),
+                            fechaObj: item.fechaObj,
+                            idxOriginal: item.idxOriginal
+                        });
+                    } else {
+                        const regAnterior = listaItems[pos - 1].reg;
+                        const cambiados = new Set();
+
+                        CAMPOS_COMPARABLES.forEach(campo => {
+                            const valAnt = valorNormalizadoCampo(regAnterior, campo);
+                            const valAct = valorNormalizadoCampo(regActual, campo);
+                            if (valAnt !== valAct) {
+                                cambiados.add(campo);
+                            }
+                        });
+
+                        if (modoSecretoActivo || eliminado || oculto || cambiados.size > 0) {
+                            eventos.push({
+                                registro: regActual,
+                                esInicial: false,
+                                esNuevo: false,
+                                esEliminado: eliminado,
+                                esOculto: oculto,
+                                esCambio: !eliminado && cambiados.size > 0,
+                                camposCambiados: cambiados,
+                                fechaObj: item.fechaObj,
+                                idxOriginal: item.idxOriginal
+                            });
+                        }
+                    }
+                });
+
+                if (eventos.length > 0) {
+                    const ultimoEv = eventos[eventos.length - 1];
+
+                    series.push({
+                        eventos,
+                        registroReferencia: ultimoEv.registro,
+                        fechaUltimaObj: ultimoEv.fechaObj,
+                        idxUltimaOriginal: ultimoEv.idxOriginal
+                    });
+                }
+            });
+
+            series.sort((a, b) => {
+                const ta = a.fechaUltimaObj ? a.fechaUltimaObj.getTime() : 0;
+                const tb = b.fechaUltimaObj ? b.fechaUltimaObj.getTime() : 0;
+                if (tb !== ta) return tb - ta;
+                return b.idxUltimaOriginal - a.idxUltimaOriginal;
+            });
+
+            const sinHist = [];
+            (registrosExtintores || []).forEach(ex => {
+                const idStr = ex.id !== undefined && ex.id !== null ? String(ex.id).trim() : "";
+                const cNat = claveNaturalExtintor(ex);
+
+                if (idStr && idsConHistorial.has(idStr)) return;
+                if (cNat && clavesNaturalesConHistorial.has(cNat)) return;
+
+                sinHist.push(ex);
+            });
+
+            sinHist.sort((a, b) => {
+                const cliA = valorNormalizadoCampo(a, "cliente");
+                const cliB = valorNormalizadoCampo(b, "cliente");
+                const cmpCli = cliA.localeCompare(cliB);
+                if (cmpCli !== 0) return cmpCli;
+                return valorNormalizadoCampo(a, "extintor_numero").localeCompare(
+                    valorNormalizadoCampo(b, "extintor_numero"),
+                    undefined,
+                    { numeric: true }
+                );
+            });
+
+            extintoresActivosSinHistorial = sinHist;
+            return series;
+        }
+
+        function dentroDeRangoFecha(fechaObj, fechaDesde, fechaHasta) {
+            if (!fechaDesde && !fechaHasta) return true;
+            if (!fechaObj) return false;
+            const t = fechaObj.getTime();
+            if (fechaDesde && t < fechaDesde.getTime()) return false;
+            if (fechaHasta && t > fechaHasta.getTime()) return false;
+            return true;
+        }
+
+        function obtenerBloqueParaSerie(serie, fechaDesde, fechaHasta, incluirSinCambios, filtroMov) {
+            const tieneRangoFecha = Boolean(fechaDesde || fechaHasta);
+
+            if (!tieneRangoFecha) {
+                const indicesCoincidentes = [];
+                serie.eventos.forEach((ev, idx) => {
+                    if (eventoCoincideConTiposSeleccionados(ev, filtroMov)) {
+                        indicesCoincidentes.push(idx);
+                    }
+                });
+
+                if (indicesCoincidentes.length === 0) return null;
+
+                let cambioDps = false;
+                let cambioPh = false;
+                const filasResultantes = [];
+                const agregados = new Set();
+
+                indicesCoincidentes.forEach(idx => {
+                    if (!filtroMov.todosMarcados && idx > 0 && !agregados.has(idx - 1)) {
+                        const evPrevio = serie.eventos[idx - 1];
+                        filasResultantes.push({
+                            registro: evPrevio.registro,
+                            esInicial: false,
+                            esNuevo: false,
+                            esEliminado: false,
+                            esOculto: evPrevio.esOculto,
+                            esSinCambios: false,
+                            esReferenciaPrevia: true,
+                            esDeTablaHistorial: false,
+                            camposCambiados: new Set()
+                        });
+                        agregados.add(idx - 1);
+                    }
+
+                    if (!agregados.has(idx)) {
+                        const ev = serie.eventos[idx];
+                        if (ev.esCambio && ev.camposCambiados.has("numero_dps")) cambioDps = true;
+                        if (ev.esCambio && ev.camposCambiados.has("vto_prueb_hidr")) cambioPh = true;
+
+                        filasResultantes.push({
+                            registro: ev.registro,
+                            esInicial: ev.esInicial,
+                            esNuevo: ev.esNuevo,
+                            esEliminado: ev.esEliminado,
+                            esOculto: ev.esOculto,
+                            esSinCambios: false,
+                            esReferenciaPrevia: false,
+                            esDeTablaHistorial: true,
+                            camposCambiados: ev.camposCambiados
+                        });
+                        agregados.add(idx);
+                    }
+                });
+
+                return {
+                    esSinCambios: false,
+                    cambioDps,
+                    cambioPh,
+                    filas: filasResultantes
+                };
+            }
+
+            const indicesEnRango = [];
+            serie.eventos.forEach((ev, idx) => {
+                if (
+                    dentroDeRangoFecha(ev.fechaObj, fechaDesde, fechaHasta) &&
+                    eventoCoincideConTiposSeleccionados(ev, filtroMov)
+                ) {
+                    indicesEnRango.push(idx);
+                }
+            });
+
+            if (indicesEnRango.length === 0) {
+                if (!incluirSinCambios) return null;
+
+                let ultimoEvHastaRango = null;
+                serie.eventos.forEach(ev => {
+                    if (!fechaHasta || (ev.fechaObj && ev.fechaObj.getTime() <= fechaHasta.getTime())) {
+                        ultimoEvHastaRango = ev;
+                    }
+                });
+
+                if (!ultimoEvHastaRango || ultimoEvHastaRango.esEliminado) return null;
+
+                return {
+                    esSinCambios: true,
+                    cambioDps: false,
+                    cambioPh: false,
+                    filas: [{
+                        registro: ultimoEvHastaRango.registro,
+                        esInicial: true,
+                        esNuevo: false,
+                        esEliminado: false,
+                        esOculto: ultimoEvHastaRango.esOculto,
+                        esSinCambios: true,
+                        esReferenciaPrevia: false,
+                        esDeTablaHistorial: false,
+                        camposCambiados: new Set()
+                    }]
+                };
+            }
+
+            const filasResultantes = [];
+            const agregados = new Set();
+            let cambioDps = false;
+            let cambioPh = false;
+
+            indicesEnRango.forEach(idx => {
+                if (idx > 0 && !agregados.has(idx - 1)) {
+                    const evPrevio = serie.eventos[idx - 1];
+                    filasResultantes.push({
+                        registro: evPrevio.registro,
+                        esInicial: false,
+                        esNuevo: false,
+                        esEliminado: false,
+                        esOculto: evPrevio.esOculto,
+                        esSinCambios: false,
+                        esReferenciaPrevia: true,
+                        esDeTablaHistorial: false,
+                        camposCambiados: new Set()
+                    });
+                    agregados.add(idx - 1);
+                }
+
+                if (!agregados.has(idx)) {
+                    const ev = serie.eventos[idx];
+                    if (ev.esCambio && ev.camposCambiados.has("numero_dps")) cambioDps = true;
+                    if (ev.esCambio && ev.camposCambiados.has("vto_prueb_hidr")) cambioPh = true;
+
+                    filasResultantes.push({
+                        registro: ev.registro,
+                        esInicial: ev.esInicial,
+                        esNuevo: ev.esNuevo,
+                        esEliminado: ev.esEliminado,
+                        esOculto: ev.esOculto,
+                        esSinCambios: false,
+                        esReferenciaPrevia: false,
+                        esDeTablaHistorial: true,
+                        camposCambiados: ev.camposCambiados
+                    });
+                    agregados.add(idx);
+                }
+            });
+
+            return {
+                esSinCambios: false,
+                cambioDps,
+                cambioPh,
+                filas: filasResultantes
+            };
+        }
+
+        async function cargarClientesDesdeTabla() {
+            const { data, error } = await _supabase
+                .from("clientes")
+                .select("*")
+                .limit(5000);
+
+            if (error || !Array.isArray(data)) {
+                listaClientesUnicos = [];
+                controladoresCliente.forEach(ctrl => ctrl?.actualizarClientes([]));
+                return;
+            }
+
+            const mapaClientes = new Map();
+            data.forEach(cli => {
+                const nombre = (
+                    cli.cliente ||
+                    cli.nombre ||
+                    cli.nombre_cliente ||
+                    cli.razon_social ||
+                    ""
+                ).trim();
+                const razon = cli.razon_social ? String(cli.razon_social).trim() : "";
+                if (!nombre) return;
+                const clave = Configuracion.normalizar(nombre);
+                if (!mapaClientes.has(clave)) {
+                    mapaClientes.set(clave, { nombre, razon });
+                }
+            });
+
+            listaClientesUnicos = Array.from(mapaClientes.values())
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+            controladoresCliente.forEach(ctrl => ctrl?.actualizarClientes(listaClientesUnicos));
+        }
+
+        async function cargarDatosIniciales(mantenerVista = false) {
+            const estado = document.getElementById("estadoConsulta");
+            if (!mantenerVista) {
+                estado.textContent = "Cargando datos...";
+                await cargarClientesDesdeTabla();
+            }
+
+            const [resHist, resExt] = await Promise.all([
+                _supabase.from("historial_revisiones").select("*").limit(5000),
+                _supabase.from("extintores").select("*").limit(10000)
+            ]);
+
+            if (resHist.error) {
+                estado.textContent = "Error al cargar historial: " + resHist.error.message;
+                return;
+            }
+
+            registrosHistorialCrudos = resHist.data || [];
+            registrosExtintoresCrudos = resExt.data || [];
+            seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
+
+            if (mantenerVista && huboBusquedaActiva) {
+                aplicarFiltros();
+            } else if (!mantenerVista) {
+                estado.textContent = "Completá los filtros deseados (o dejalos vacíos para ver todos) y presioná Buscar.";
+            }
+        }
+
+        function actualizarEstadisticas(bloques) {
+            const panel = document.getElementById("panelEstadisticas");
+            let cantCambioDps = 0;
+            let cantCambioPh = 0;
+            let cantSinCambios = 0;
+
+            bloques.forEach(b => {
+                if (b.cambioDps) cantCambioDps++;
+                if (b.cambioPh) cantCambioPh++;
+                if (b.esSinCambios) cantSinCambios++;
+            });
+
+            document.getElementById("statCambioDps").textContent = cantCambioDps;
+            document.getElementById("statCambioPh").textContent = cantCambioPh;
+            document.getElementById("statSinCambios").textContent = cantSinCambios;
+            panel.style.display = "flex";
+        }
+
+        function cumpleFiltrosTexto(reg, clientesFiltro, extintoresFiltro, dpsFiltro) {
+            const clienteReg = Configuracion.normalizar(valorNormalizadoCampo(reg, "cliente"));
+            const extReg = Configuracion.normalizar(valorNormalizadoCampo(reg, "extintor_numero"));
+            const dpsReg = Configuracion.normalizar(valorNormalizadoCampo(reg, "numero_dps"));
+
+            if (clientesFiltro.length > 0 && !clientesFiltro.some(c => clienteReg.includes(c))) {
+                return false;
+            }
+            if (extintoresFiltro.length > 0 && !extintoresFiltro.some(e => extReg.includes(e))) {
+                return false;
+            }
+            if (dpsFiltro.length > 0 && !dpsFiltro.some(d => dpsReg.includes(d))) {
+                return false;
+            }
+            return true;
+        }
+
+        function actualizarResumenImpresion() {
+            const resumen = document.getElementById("resumenImpresion");
+            const clientes = obtenerValoresMultiples(".input-cliente", false);
+            const desde = document.getElementById("fechaDesde").value.trim();
+            const hasta = document.getElementById("fechaHasta").value.trim();
+            const extintores = obtenerValoresMultiples(".input-extintor", false);
+            const dps = obtenerValoresMultiples(".input-dps", false);
+            const sinCambios = document.getElementById("chkIncluirSinCambios").checked;
+            const filtroMov = obtenerFiltroTiposMovimiento();
+
+            const partes = [];
+            if (clientes.length > 0) partes.push(`<strong>Clientes:</strong> ${clientes.join(", ")}`);
+            if (desde) partes.push(`<strong>Desde:</strong> ${desde}`);
+            if (hasta) partes.push(`<strong>Hasta:</strong> ${hasta}`);
+            if (extintores.length > 0) partes.push(`<strong>N° Extintor:</strong> ${extintores.join(", ")}`);
+            if (dps.length > 0) partes.push(`<strong>N° DPS:</strong> ${dps.join(", ")}`);
+            if (!filtroMov.todosMarcados) {
+                const nombresMov = OPCIONES_TIPO_MOVIMIENTO
+                    .filter(op => filtroMov.seleccionados.has(op.id))
+                    .map(op => op.etiqueta);
+                partes.push(`<strong>Movimientos:</strong> ${nombresMov.length > 0 ? nombresMov.join(", ") : "Ninguno"}`);
+            }
+            if (sinCambios) partes.push(`<strong>Incluye sin cambios:</strong> Sí`);
+
+            const ahora = new Date();
+            const fechaImp = `${String(ahora.getDate()).padStart(2, "0")}/${String(ahora.getMonth() + 1).padStart(2, "0")}/${ahora.getFullYear()} ${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+
+            const textoFiltros = partes.length > 0 ? partes.join(" &nbsp;|&nbsp; ") : "Todos los registros";
+            resumen.innerHTML = `<strong>Impreso:</strong> ${fechaImp} &nbsp;|&nbsp; ${textoFiltros}`;
+        }
+
+        function aplicarFiltros() {
+            cerrarTodosLosClientes();
+
+            seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
+
+            const clientesFiltro = obtenerValoresMultiples(".input-cliente");
+            const desdeTexto = document.getElementById("fechaDesde").value.trim();
+            const hastaTexto = document.getElementById("fechaHasta").value.trim();
+            const extintoresFiltro = obtenerValoresMultiples(".input-extintor");
+            const dpsFiltro = obtenerValoresMultiples(".input-dps");
+            const incluirSinCambios = document.getElementById("chkIncluirSinCambios").checked;
+            const filtroMov = obtenerFiltroTiposMovimiento();
+            const estado = document.getElementById("estadoConsulta");
+
+            const fechaDesde = desdeTexto ? parsearFechaDDMMAAAA(desdeTexto, false) : null;
+            const fechaHasta = hastaTexto ? parsearFechaDDMMAAAA(hastaTexto, true) : null;
+
+            if (desdeTexto !== "" && !fechaDesde) {
+                estado.textContent = "La fecha 'Desde' no es válida (usá dd/mm/aaaa).";
+                return;
+            }
+            if (hastaTexto !== "" && !fechaHasta) {
+                estado.textContent = "La fecha 'Hasta' no es válida (usá dd/mm/aaaa).";
+                return;
+            }
+
+            huboBusquedaActiva = true;
+            const bloquesFiltrados = [];
+
+            seriesPorExtintor.forEach(serie => {
+                if (!cumpleFiltrosTexto(serie.registroReferencia, clientesFiltro, extintoresFiltro, dpsFiltro)) {
+                    return;
+                }
+
+                const bloque = obtenerBloqueParaSerie(serie, fechaDesde, fechaHasta, incluirSinCambios, filtroMov);
+                if (bloque && bloque.filas.length > 0) {
+                    bloquesFiltrados.push(bloque);
+                }
+            });
+
+            if (incluirSinCambios) {
+                extintoresActivosSinHistorial.forEach(ex => {
+                    if (!cumpleFiltrosTexto(ex, clientesFiltro, extintoresFiltro, dpsFiltro)) {
+                        return;
+                    }
+
+                    bloquesFiltrados.push({
+                        esSinCambios: true,
+                        cambioDps: false,
+                        cambioPh: false,
+                        filas: [{
+                            registro: ex,
+                            esInicial: true,
+                            esNuevo: false,
+                            esEliminado: false,
+                            esOculto: false,
+                            esSinCambios: true,
+                            esReferenciaPrevia: false,
+                            esDeTablaHistorial: false,
+                            camposCambiados: new Set()
+                        }]
+                    });
+                });
+            }
+
+            actualizarEstadisticas(bloquesFiltrados);
+            renderizarTabla(bloquesFiltrados);
+            const totalFilas = bloquesFiltrados.reduce((acc, b) => acc + b.filas.length, 0);
+            estado.textContent = `Mostrando ${totalFilas} filas en ${bloquesFiltrados.length} equipos.`;
+        }
+
+        function armarCeldasFila(filaInfo) {
+            const reg = filaInfo.registro;
+            const camposResaltados = filaInfo.camposCambiados || new Set();
+            const fechaTexto = formatearFechaHoraDDMMAAAA(obtenerValorFechaCruda(reg));
+
+            let badge = "";
+            if (filaInfo.esEliminado) {
+                badge += `<span class="badge-eliminado">ELIMINADO</span>`;
+            } else if (filaInfo.esSinCambios) {
+                badge += `<span class="badge-sin-cambios">SIN CAMBIOS</span>`;
+            } else if (filaInfo.esNuevo) {
+                badge += `<span class="badge-nuevo">NUEVO</span>`;
+            }
+
+            if (filaInfo.esOculto) {
+                badge += `<span class="badge-oculto">OCULTO</span>`;
+            }
+
+            let celdaCheck = "";
+            if (modoSecretoActivo) {
+                if (filaInfo.esDeTablaHistorial && reg.id !== undefined && reg.id !== null) {
+                    celdaCheck = `<td class="col-check-secreto"><input type="checkbox" class="chk-fila-secreto" data-id="${reg.id}"></td>`;
+                } else {
+                    celdaCheck = `<td class="col-check-secreto"></td>`;
+                }
+            }
+
+            const columnas = [
+                { key: "fecha", html: `${fechaTexto}${badge}`, resaltable: false },
+                { key: "cliente", html: valorNormalizadoCampo(reg, "cliente"), resaltable: true },
+                { key: "extintor_numero", html: valorNormalizadoCampo(reg, "extintor_numero"), resaltable: true },
+                { key: "numero_dps", html: valorNormalizadoCampo(reg, "numero_dps"), resaltable: true },
+                { key: "oblea", html: valorNormalizadoCampo(reg, "oblea"), resaltable: true },
+                { key: "marca", html: valorNormalizadoCampo(reg, "marca"), resaltable: true },
+                { key: "tipo", html: valorNormalizadoCampo(reg, "tipo"), resaltable: true },
+                { key: "agente_extintor", html: valorNormalizadoCampo(reg, "agente_extintor"), resaltable: true },
+                { key: "capacidad", html: valorNormalizadoCampo(reg, "capacidad"), resaltable: true },
+                { key: "ano_fab", html: valorNormalizadoCampo(reg, "ano_fab"), resaltable: true },
+                { key: "vto_prueb_hidr", html: valorNormalizadoCampo(reg, "vto_prueb_hidr"), resaltable: true },
+                { key: "vto_carga", html: valorNormalizadoCampo(reg, "vto_carga"), resaltable: true },
+                { key: "identificacion_puesto", html: valorNormalizadoCampo(reg, "identificacion_puesto"), resaltable: true },
+                { key: "ubicacion", html: valorNormalizadoCampo(reg, "ubicacion"), resaltable: true }
+            ];
+
+            const celdasDatos = columnas.map(col => {
+                const debePintar = !filaInfo.esEliminado && !filaInfo.esSinCambios && col.resaltable && camposResaltados.has(col.key);
+                const clase = debePintar ? ` class="celda-cambio"` : "";
+                return `<td${clase}>${col.html}</td>`;
+            }).join("");
+
+            return celdaCheck + celdasDatos;
+        }
+
+        function renderizarTabla(bloques) {
+            const tbody = document.getElementById("cuerpoHistorial");
+            const thCheck = document.getElementById("thCheckSecreto");
+            const chkTodos = document.getElementById("chkSeleccionarTodos");
+
+            thCheck.style.display = modoSecretoActivo ? "" : "none";
+            if (chkTodos) chkTodos.checked = false;
+
+            tbody.innerHTML = "";
+            const colSpanTotal = modoSecretoActivo ? 15 : 14;
+
+            if (bloques.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${colSpanTotal}">No hay movimientos que coincidan con los filtros.</td></tr>`;
+                actualizarContadorSeleccionados();
+                return;
+            }
+
+            bloques.forEach(bloque => {
+                bloque.filas.forEach(filaInfo => {
+                    const tr = document.createElement("tr");
+                    if (filaInfo.esOculto) {
+                        tr.className = "fila-oculta";
+                    } else if (filaInfo.esEliminado) {
+                        tr.className = "fila-eliminada";
+                    } else if (filaInfo.esSinCambios) {
+                        tr.className = "fila-sin-cambios";
+                    } else if (filaInfo.esInicial || filaInfo.esReferenciaPrevia) {
+                        tr.className = "fila-inicial";
+                    }
+                    tr.innerHTML = armarCeldasFila(filaInfo);
+                    tbody.appendChild(tr);
+                });
+            });
+
+            actualizarContadorSeleccionados();
+        }
+
+        function obtenerIdsSeleccionados() {
+            const ids = [];
+            document.querySelectorAll(".chk-fila-secreto:checked").forEach(chk => {
+                const raw = chk.getAttribute("data-id");
+                if (raw !== null && raw !== "") {
+                    ids.push(/^\d+$/.test(raw) ? Number(raw) : raw);
+                }
+            });
+            return ids;
+        }
+
+        function actualizarContadorSeleccionados() {
+            const cant = document.querySelectorAll(".chk-fila-secreto:checked").length;
+            const span = document.getElementById("contadorSeleccionados");
+            if (span) {
+                span.textContent = cant === 1 ? "1 seleccionado" : `${cant} seleccionados`;
+            }
+        }
+
+        function alternarModoSecreto(forzarEstado = null) {
+            modoSecretoActivo = forzarEstado !== null ? forzarEstado : !modoSecretoActivo;
+            const panel = document.getElementById("panelSecreto");
+            panel.style.display = modoSecretoActivo ? "flex" : "none";
+
+            if (huboBusquedaActiva) {
+                aplicarFiltros();
+            } else {
+                const thCheck = document.getElementById("thCheckSecreto");
+                thCheck.style.display = modoSecretoActivo ? "" : "none";
+                actualizarContadorSeleccionados();
+            }
+        }
+
+        async function ejecutarAccionSecreta(accion) {
+            const ids = obtenerIdsSeleccionados();
+            if (ids.length === 0) {
+                alert("Seleccioná al menos un movimiento tildando su casilla.");
+                return;
+            }
+
+            const btnOcultar = document.getElementById("btnSecOcultar");
+            const btnQuitar = document.getElementById("btnSecQuitarOculto");
+            const btnBorrar = document.getElementById("btnSecBorrar");
+
+            if (accion === "borrar") {
+                const ok = confirm(`¿Seguro que querés BORRAR definitivamente ${ids.length} registro(s) del historial? Esta acción no se puede deshacer.`);
+                if (!ok) return;
+            }
+
+            btnOcultar.disabled = true;
+            btnQuitar.disabled = true;
+            btnBorrar.disabled = true;
+
+            try {
+                let errorSupabase = null;
+
+                if (accion === "ocultar") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .update({ oculto: true })
+                        .in("id", ids);
+                    errorSupabase = error;
+                } else if (accion === "quitar_oculto") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .update({ oculto: false })
+                        .in("id", ids);
+                    errorSupabase = error;
+                } else if (accion === "borrar") {
+                    const { error } = await _supabase
+                        .from("historial_revisiones")
+                        .delete()
+                        .in("id", ids);
+                    errorSupabase = error;
+                }
+
+                if (errorSupabase) {
+                    alert("Error en la operación: " + errorSupabase.message);
+                    return;
+                }
+
+                await cargarDatosIniciales(true);
+            } finally {
+                btnOcultar.disabled = false;
+                btnQuitar.disabled = false;
+                btnBorrar.disabled = false;
+            }
+        }
+
+        function imprimirListado() {
+            const tbody = document.getElementById("cuerpoHistorial");
+            if (!huboBusquedaActiva || tbody.children.length === 0) {
+                alert("Primero realizá una búsqueda para tener registros en pantalla para imprimir.");
+                return;
+            }
+            cerrarTodosLosClientes();
+            actualizarResumenImpresion();
+            window.print();
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            inicializarGrillaTiposMovimiento();
+            Configuracion.activarFechas("#fechaDesde, #fechaHasta");
+            Configuracion.activarFiltros(SELECTOR_FILTROS);
+
+            const cliPrincipal = document.getElementById("clientePrincipal");
+            registrarBuscadorCliente(cliPrincipal);
+
+            document.getElementById("chkTodosMovimientos").addEventListener("change", (e) => {
+                const marcar = e.target.checked;
+                document.querySelectorAll(".chk-tipo-mov").forEach(chk => {
+                    chk.checked = marcar;
+                });
+                sincronizarEstadoVisualTiposMovimiento();
+                if (huboBusquedaActiva) {
+                    aplicarFiltros();
+                }
+            });
+
+            document.getElementById("grillaTiposMov").addEventListener("change", (e) => {
+                if (e.target.classList.contains("chk-tipo-mov")) {
+                    sincronizarEstadoVisualTiposMovimiento();
+                    if (huboBusquedaActiva) {
+                        aplicarFiltros();
+                    }
+                }
+            });
+
+            // Disparador secreto: 5 toques seguidos en el título
+            let contadorToquesTitulo = 0;
+            let timerToquesTitulo = null;
+            document.getElementById("tituloHistorial").addEventListener("click", () => {
+                contadorToquesTitulo++;
+                clearTimeout(timerToquesTitulo);
+                timerToquesTitulo = setTimeout(() => {
+                    contadorToquesTitulo = 0;
+                }, 1500);
+
+                if (contadorToquesTitulo >= 5) {
+                    contadorToquesTitulo = 0;
+                    alternarModoSecreto();
+                }
+            });
+
+            document.getElementById("btnCerrarSecreto").addEventListener("click", () => {
+                alternarModoSecreto(false);
+            });
+
+            document.getElementById("btnSecOcultar").addEventListener("click", () => {
+                ejecutarAccionSecreta("ocultar");
+            });
+
+            document.getElementById("btnSecQuitarOculto").addEventListener("click", () => {
+                ejecutarAccionSecreta("quitar_oculto");
+            });
+
+            document.getElementById("btnSecBorrar").addEventListener("click", () => {
+                ejecutarAccionSecreta("borrar");
+            });
+
+            document.getElementById("chkSeleccionarTodos").addEventListener("change", (e) => {
+                const marcar = e.target.checked;
+                document.querySelectorAll(".chk-fila-secreto").forEach(chk => {
+                    chk.checked = marcar;
+                });
+                actualizarContadorSeleccionados();
+            });
+
+            document.getElementById("cuerpoHistorial").addEventListener("change", (e) => {
+                if (e.target.classList.contains("chk-fila-secreto")) {
+                    actualizarContadorSeleccionados();
+                }
+            });
+
+            document.getElementById("btnMasCliente").addEventListener("click", () => {
+                agregarCuadritoExtra("clientesExtras", "input-cliente", true);
+            });
+            document.getElementById("btnMasExtintor").addEventListener("click", () => {
+                agregarCuadritoExtra("extintoresExtras", "input-extintor", false);
+            });
+            document.getElementById("btnMasDps").addEventListener("click", () => {
+                agregarCuadritoExtra("dpsExtras", "input-dps", false);
+            });
+
+            document.getElementById("btnFiltrar").addEventListener("click", aplicarFiltros);
+            document.getElementById("btnImprimir").addEventListener("click", imprimirListado);
+
+            document.getElementById("chkIncluirSinCambios").addEventListener("change", () => {
+                if (huboBusquedaActiva) {
+                    aplicarFiltros();
+                }
+            });
+
+            ["fechaDesde", "fechaHasta", "extintorPrincipal", "dpsPrincipal"].forEach(id => {
+                document.getElementById(id).addEventListener("keydown", (e) => {
+                    if (e.key === "Enter") {
+                        e.preventDefault();
+                        aplicarFiltros();
+                    }
+                });
+            });
+
+            document.getElementById("btnLimpiar").addEventListener("click", () => {
+                huboBusquedaActiva = false;
+                document.querySelectorAll(SELECTOR_FILTROS).forEach(el => {
+                    el.value = "";
+                });
+                document.getElementById("chkIncluirSinCambios").checked = false;
+                document.getElementById("chkTodosMovimientos").checked = true;
+                document.querySelectorAll(".chk-tipo-mov").forEach(chk => {
+                    chk.checked = true;
+                });
+                sincronizarEstadoVisualTiposMovimiento();
+                document.getElementById("clientesExtras").innerHTML = "";
+                document.getElementById("extintoresExtras").innerHTML = "";
+                document.getElementById("dpsExtras").innerHTML = "";
+                controladoresCliente.length = 1;
+                sincronizarEstilosFiltros();
+                cerrarTodosLosClientes();
+                document.getElementById("cuerpoHistorial").innerHTML = "";
+                document.getElementById("panelEstadisticas").style.display = "none";
+                document.getElementById("resumenImpresion").innerHTML = "";
+                actualizarContadorSeleccionados();
+                document.getElementById("estadoConsulta").textContent = "Filtros limpios. Presioná Buscar para consultar.";
+            });
+
+            cargarDatosIniciales();
+        });
+    </script>
+</body>
+</html>
