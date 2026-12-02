@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vivatec - Gestión de Clientes</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Menú Compartido -->
+    <script src="menu.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,.1); }
+        
+        .header-seccion { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2980b9; padding-bottom: 10px; margin-bottom: 16px; }
+        .header-seccion h2 { margin: 0; color: #2c3e50; }
+
+        /* Selector superior de Modos */
+        .modo-selector { display: flex; gap: 10px; margin-bottom: 16px; }
+        .btn-modo { flex: 1; padding: 11px 16px; font-size: 14px; font-weight: bold; border: 2px solid #bdc3c7; background: #ecf0f1; color: #2c3e50; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; }
+        .btn-modo:hover { background: #e0e6e8; }
+        .btn-modo.activo-buscar { background: #27ae60; border-color: #1e8449; color: #fff; }
+        .btn-modo.activo-agregar { background: #2980b9; border-color: #1f618d; color: #fff; }
+
+        .btn { background: #2980b9; color: white; border: none; padding: 8px 15px; font-weight: bold; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn:hover { background: #1f618d; }
+        .btn-volver { background: #7f8c8d; }
+        .btn-volver:hover { background: #626567; }
+        .btn-buscar { background: #27ae60; }
+        .btn-buscar:hover { background: #219653; }
+        .btn-habilitar-edicion { background: #e67e22; }
+        .btn-habilitar-edicion:hover { background: #ca6f1e; }
+        .btn-guardar-naranja { background: #d35400; }
+        .btn-guardar-naranja:hover { background: #ba4a00; }
+        .btn-eliminar { background: #c0392b; padding: 5px 8px; font-size: 11px; }
+        .btn-eliminar:hover { background: #962d22; }
+        .btn-editar { background: #f39c12; padding: 5px 8px; font-size: 11px; color: white; }
+        .btn-editar:hover { background: #d68910; }
+
+        /* Formulario de Búsqueda / Edición / Carga */
+        .form-card { background: #fafafa; border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 25px; transition: background-color 0.2s ease, border-color 0.2s ease; }
+        .form-card.fondo-naranja { background: #ffe5cc; border: 2px solid #e67e22; }
+
+        .form-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+        .form-group { display: flex; flex-direction: column; flex: 1 1 200px; }
+        .form-group.campo-codigo { flex: 0 0 95px; max-width: 95px; }
+        .form-group.campo-extintores { flex: 0 0 110px; max-width: 110px; }
+        .form-group label { font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555; display: flex; justify-content: space-between; }
+        .form-group input, .form-group textarea { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; background: #fff; }
+        .form-group.campo-codigo input, .form-group.campo-extintores input { text-align: center; font-weight: bold; }
+        .form-group input:disabled, .form-group textarea:disabled { background: #eeeeee; color: #555; cursor: not-allowed; }
+        .form-group textarea { resize: vertical; height: 40px; }
+        .form-acciones { margin-top: 15px; text-align: right; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+        /* Badge de estado */
+        .badge-estado { font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: bold; }
+        .badge-nuevo { background: #fdebd0; color: #b9770e; border: 1px solid #f5b041; }
+        .badge-existente { background: #ebf5fb; color: #2980b9; border: 1px solid #aed6f1; }
+        .badge-editando { background: #fdebd0; color: #ba4a00; border: 1px solid #e67e22; }
+        .badge-buscar { background: #e8f8f5; color: #1e8449; border: 1px solid #a9dfbf; }
+
+        /* Tabla de Clientes */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #2980b9; color: white; cursor: pointer; user-select: none; }
+        th:hover { background: #2471a3; }
+        th span { font-size: 10px; float: right; }
+        tr:nth-child(even) { background: #f9f9f9; }
+
+        .acciones-td { white-space: nowrap; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-seccion">
+        <h2>🏢 Directorio de Clientes</h2>
+        <div>
+            <button class="btn btn-volver" onclick="window.location.href='gestion.html'">⬅️ Volver a Gestión</button>
+        </div>
+    </div>
+
+    <!-- Selector superior de Modos -->
+    <div class="modo-selector">
+        <button type="button" class="btn-modo activo-buscar" id="tabModoBuscar" onclick="seleccionarModo('buscar')">🔍 Buscar</button>
+        <button type="button" class="btn-modo" id="tabModoAgregar" onclick="seleccionarModo('agregar')">➕ Agregar</button>
+    </div>
+
+    <!-- Formulario / Panel -->
+    <div class="form-card" id="formCard">
+        <h3 id="formTitulo" style="margin-top: 0; font-size: 15px; color: #2c3e50;">
+            🔍 Buscar Cliente <span id="spanBadgeEstado" class="badge-estado badge-buscar">Búsqueda</span>
+        </h3>
+        <input type="hidden" id="clienteId">
+        <div class="form-grid">
+            <div class="form-group campo-codigo">
+                <label>Código</label>
+                <input type="text" id="codigo_cliente" maxlength="4">
+            </div>
+            <div class="form-group">
+                <label>Nombre Comercial / Corto *</label>
+                <input type="text" id="nombre_cliente" list="sugerenciasClientes">
+                <datalist id="sugerenciasClientes">
+                    <!-- Se llena dinámicamente -->
+                </datalist>
+            </div>
+            <div class="form-group campo-extintores">
+                <label>Extintores</label>
+                <input type="text" id="cantidad_extintores" disabled>
+            </div>
+            <div class="form-group">
+                <label>Razón Social (Legal)</label>
+                <input type="text" id="razon_social">
+            </div>
+            <div class="form-group">
+                <label>CUIT</label>
+                <input type="text" id="cuit">
+            </div>
+            <div class="form-group">
+                <label>Nombre de Contacto</label>
+                <input type="text" id="nombre_contacto">
+            </div>
+            <div class="form-group">
+                <label>Dirección / Domicilio</label>
+                <input type="text" id="direccion">
+            </div>
+            <div class="form-group">
+                <label>Teléfono</label>
+                <input type="text" id="telefono">
+            </div>
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+            <label>Observaciones / Notas</label>
+            <textarea id="observaciones"></textarea>
+        </div>
+        <div class="form-acciones">
+            <button type="button" class="btn btn-buscar" id="btnBuscar" onclick="buscarClienteEnBase()">🔍 Buscar</button>
+            <button type="button" class="btn btn-habilitar-edicion" id="btnHabilitarEdicion" onclick="activarEdicionClienteCargado()" style="display:none;">✏️ Editar</button>
+            <button type="button" class="btn btn-guardar-naranja" id="btnGuardar" onclick="guardarCliente()" style="display:none;">💾 Guardar</button>
+            <button type="button" class="btn btn-volver" id="btnLimpiar" onclick="reiniciarModoActual()">🧹 Limpiar</button>
+        </div>
+    </div>
+
+    <!-- Listado de Clientes -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+        <h3 id="tituloLista" style="font-size: 14px; color: #555; margin: 0;">Clientes Registrados</h3>
+        <span id="contadorResultados" style="font-size: 12px; color: #777;"></span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th onclick="ordenarTabla('codigo_cliente')">Código <span id="sort_codigo_cliente">↕</span></th>
+                    <th onclick="ordenarTabla('nombre_cliente')">Nombre Comercial <span id="sort_nombre_cliente">↕</span></th>
+                    <th onclick="ordenarConExtintores()">Extintores <span id="sort_cantidad_extintores">↕</span></th>
+                    <th onclick="ordenarTabla('razon_social')">Razón Social <span id="sort_razon_social">↕</span></th>
+                    <th onclick="ordenarTabla('cuit')">CUIT <span id="sort_cuit">↕</span></th>
+                    <th onclick="ordenarTabla('nombre_contacto')">Contacto <span id="sort_nombre_contacto">↕</span></th>
+                    <th onclick="ordenarTabla('direccion')">Dirección <span id="sort_direccion">↕</span></th>
+                    <th onclick="ordenarTabla('telefono')">Teléfono <span id="sort_telefono">↕</span></th>
+                    <th onclick="ordenarTabla('observaciones')">Observaciones <span id="sort_observaciones">↕</span></th>
+                    <th style="text-align: center;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="tablaClientesBody">
+                <!-- Se llena dinámicamente con JS -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let clientesCache = [];
+    let clientesFiltrados = [];
+    let extintoresCache = [];
+    let columnaOrdenActual = 'codigo_cliente';
+    let ordenAscendente = true;
+    let modoActual = 'buscar'; // 'buscar' | 'agregar'
+    let enEdicion = false;
+    let nombreOriginalActual = "";
+
+    const CAMPOS_SECUNDARIOS = [
+        'razon_social',
+        'cuit',
+        'nombre_contacto',
+        'direccion',
+        'telefono',
+        'observaciones'
+    ];
+
+    // 🔒 SEGURIDAD: Validar sesión activa al cargar la página
+    window.addEventListener("load", async function() {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = "login.html";
+            return;
+        }
+        await cargarDatos();
+        seleccionarModo('buscar');
+    });
+
+    // Obtener el próximo código correlativo de 4 dígitos desde 1000
+    function obtenerSiguienteCodigoCliente() {
+        let maxNum = 999;
+        clientesCache.forEach(c => {
+            const raw = (c.codigo_cliente || '').toString().trim();
+            if (/^\d+$/.test(raw)) {
+                const n = parseInt(raw, 10);
+                if (n >= 1000 && n > maxNum) {
+                    maxNum = n;
+                }
+            }
+        });
+        return String(maxNum + 1).padStart(4, '0');
+    }
+
+    // Contar cuántos extintores pertenecen a un cliente (sin contar duplicados)
+    function contarExtintoresDeCliente(clienteObj) {
+        if (!clienteObj || !Array.isArray(extintoresCache)) return 0;
+        const codCli = (clienteObj.codigo_cliente || '').toString().trim().toLowerCase();
+        const nomCli = (clienteObj.nombre_cliente || '').toString().trim().toLowerCase();
+
+        const vistos = new Set();
+        extintoresCache.forEach((ex, idx) => {
+            const codEx = (ex.codigo_cliente || '').toString().trim().toLowerCase();
+            const nomEx = (ex.cliente || ex.nombre_cliente || '').toString().trim().toLowerCase();
+
+            const coincideCod = codCli && codEx && codEx === codCli;
+            const coincideNom = nomCli && nomEx && nomEx === nomCli;
+
+            if (coincideCod || coincideNom) {
+                const claveUnica = ex.id !== undefined && ex.id !== null ? `id:${ex.id}` : `idx:${idx}`;
+                vistos.add(claveUnica);
+            }
+        });
+
+        return vistos.size;
+    }
+
+    function limpiarCamposFormulario() {
+        document.getElementById("clienteId").value = "";
+        document.getElementById("codigo_cliente").value = "";
+        document.getElementById("nombre_cliente").value = "";
+        document.getElementById("cantidad_extintores").value = "";
+        CAMPOS_SECUNDARIOS.forEach(id => {
+            document.getElementById(id).value = "";
+        });
+        nombreOriginalActual = "";
+    }
+
+    function setCamposSecundariosDisabled(disabled) {
+        CAMPOS_SECUNDARIOS.forEach(id => {
+            document.getElementById(id).disabled = disabled;
+        });
+    }
+
+    // Cambiar entre los modos superiores: Buscar y Agregar
+    function seleccionarModo(modo) {
+        modoActual = modo;
+        enEdicion = false;
+        limpiarCamposFormulario();
+
+        const tabBuscar = document.getElementById("tabModoBuscar");
+        const tabAgregar = document.getElementById("tabModoAgregar");
+        const formCard = document.getElementById("formCard");
+        const formTitulo = document.getElementById("formTitulo");
+        const codigoInput = document.getElementById("codigo_cliente");
+        const nombreInput = document.getElementById("nombre_cliente");
+        const cantExtInput = document.getElementById("cantidad_extintores");
+        const btnBuscar = document.getElementById("btnBuscar");
+        const btnHabilitarEdicion = document.getElementById("btnHabilitarEdicion");
+        const btnGuardar = document.getElementById("btnGuardar");
+
+        cantExtInput.disabled = true;
+
+        if (modo === 'buscar') {
+            tabBuscar.className = "btn-modo activo-buscar";
+            tabAgregar.className = "btn-modo";
+            formCard.classList.remove("fondo-naranja");
+            formTitulo.innerHTML = `🔍 Buscar Cliente <span class="badge-estado badge-buscar">Búsqueda</span>`;
+
+            codigoInput.disabled = false;
+            nombreInput.disabled = false;
+            setCamposSecundariosDisabled(true);
+
+            btnBuscar.style.display = "inline-block";
+            btnHabilitarEdicion.style.display = "none";
+            btnGuardar.style.display = "none";
+
+            clientesFiltrados = [...clientesCache];
+            renderizarTabla(clientesFiltrados);
+            document.getElementById("contadorResultados").textContent = "";
+            nombreInput.focus();
+        } else {
+            tabBuscar.className = "btn-modo";
+            tabAgregar.className = "btn-modo activo-agregar";
+            formCard.classList.add("fondo-naranja");
+            formTitulo.innerHTML = `➕ Agregar Nuevo Cliente <span class="badge-estado badge-nuevo">Cargando nuevo</span>`;
+
+            codigoInput.value = obtenerSiguienteCodigoCliente();
+            codigoInput.disabled = true;
+            nombreInput.disabled = false;
+            cantExtInput.value = "0";
+            setCamposSecundariosDisabled(false);
+
+            btnBuscar.style.display = "none";
+            btnHabilitarEdicion.style.display = "none";
+            btnGuardar.textContent = "💾 Guardar Cliente";
+            btnGuardar.style.display = "inline-block";
+
+            nombreInput.focus();
+        }
+    }
+
+    function reiniciarModoActual() {
+        seleccionarModo(modoActual);
+    }
+
+    // Obtener clientes y extintores desde Supabase
+    async function cargarDatos() {
+        const [resCli, resExt] = await Promise.all([
+            _supabase.from('clientes').select('*').order('codigo_cliente', { ascending: true }),
+            _supabase.from('extintores').select('id, codigo_cliente, cliente, nombre_cliente').limit(10000)
+        ]);
+
+        if (resCli.error) {
+            console.error("Error al cargar clientes:", resCli.error);
+            alert("⚠️ Error al obtener la lista de clientes.");
+            return;
+        }
+
+        if (!resExt.error && Array.isArray(resExt.data)) {
+            extintoresCache = resExt.data;
+        }
+
+        clientesCache = resCli.data || [];
+        clientesFiltrados = [...clientesCache];
+        actualizarDatalist();
+        renderizarTabla(clientesFiltrados);
+    }
+
+    function actualizarDatalist() {
+        const datalist = document.getElementById("sugerenciasClientes");
+        datalist.innerHTML = "";
+        clientesCache.forEach(c => {
+            if (c.nombre_cliente) {
+                let option = document.createElement("option");
+                option.value = c.nombre_cliente;
+                datalist.appendChild(option);
+            }
+        });
+    }
+
+    // Cargar los datos de un cliente encontrado en modo lectura (antes de apretar Editar)
+    function mostrarClienteEncontrado(c) {
+        enEdicion = false;
+        nombreOriginalActual = c.nombre_cliente || '';
+
+        document.getElementById("clienteId").value = c.id;
+        document.getElementById("codigo_cliente").value = c.codigo_cliente || '';
+        document.getElementById("nombre_cliente").value = c.nombre_cliente || '';
+        document.getElementById("cantidad_extintores").value = contarExtintoresDeCliente(c);
+        document.getElementById("razon_social").value = c.razon_social || '';
+        document.getElementById("cuit").value = c.cuit || '';
+        document.getElementById("nombre_contacto").value = c.nombre_contacto || '';
+        document.getElementById("direccion").value = c.direccion || '';
+        document.getElementById("telefono").value = c.telefono || '';
+        document.getElementById("observaciones").value = c.observaciones || '';
+
+        document.getElementById("formCard").classList.remove("fondo-naranja");
+        document.getElementById("formTitulo").innerHTML = `📋 Datos del Cliente <span class="badge-estado badge-existente">Encontrado</span>`;
+
+        document.getElementById("codigo_cliente").disabled = true;
+        document.getElementById("nombre_cliente").disabled = true;
+        document.getElementById("cantidad_extintores").disabled = true;
+        setCamposSecundariosDisabled(true);
+
+        document.getElementById("btnBuscar").style.display = "none";
+        document.getElementById("btnHabilitarEdicion").style.display = "inline-block";
+        document.getElementById("btnGuardar").style.display = "none";
+    }
+
+    // Buscar directamente en la base de datos por código o nombre
+    async function buscarClienteEnBase() {
+        const fCodigo = document.getElementById("codigo_cliente").value.trim();
+        const fNombre = document.getElementById("nombre_cliente").value.trim();
+
+        if (!fCodigo && !fNombre) {
+            await cargarDatos();
+            document.getElementById("contadorResultados").textContent = `(${clientesFiltrados.length} clientes registrados)`;
+            return;
+        }
+
+        let query = _supabase.from('clientes').select('*');
+
+        if (fCodigo && fNombre) {
+            query = query.or(`codigo_cliente.eq.${fCodigo},nombre_cliente.ilike.%${fNombre}%`);
+        } else if (fCodigo) {
+            query = query.eq('codigo_cliente', fCodigo);
+        } else {
+            query = query.ilike('nombre_cliente', `%${fNombre}%`);
+        }
+
+        const { data, error } = await query.order('codigo_cliente', { ascending: true });
+
+        if (error) {
+            alert("⚠️ Error al buscar en la base de datos: " + error.message);
+            return;
+        }
+
+        clientesFiltrados = data || [];
+        renderizarTabla(clientesFiltrados);
+        document.getElementById("contadorResultados").textContent = `(${clientesFiltrados.length} resultados encontrados)`;
+
+        if (clientesFiltrados.length === 0) {
+            alert("ℹ️ No se encontró ningún cliente con ese código o nombre.");
+            return;
+        }
+
+        const exacto = clientesFiltrados.find(c =>
+            (fCodigo && (c.codigo_cliente || '').toString().trim() === fCodigo) ||
+            (fNombre && c.nombre_cliente && c.nombre_cliente.toLowerCase() === fNombre.toLowerCase())
+        );
+
+        if (exacto) {
+            mostrarClienteEncontrado(exacto);
+        } else if (clientesFiltrados.length === 1) {
+            mostrarClienteEncontrado(clientesFiltrados[0]);
+        }
+    }
+
+    // Habilitar edición del cliente cargado (pone fondo naranja y muestra Guardar)
+    function activarEdicionClienteCargado() {
+        const id = document.getElementById("clienteId").value;
+        if (!id) return;
+
+        enEdicion = true;
+        document.getElementById("formCard").classList.add("fondo-naranja");
+        document.getElementById("formTitulo").innerHTML = `✏️ Editando Cliente <span class="badge-estado badge-editando">Editando</span>`;
+
+        document.getElementById("codigo_cliente").disabled = true;
+        document.getElementById("nombre_cliente").disabled = false;
+        document.getElementById("cantidad_extintores").disabled = true;
+        setCamposSecundariosDisabled(false);
+
+        document.getElementById("btnBuscar").style.display = "none";
+        document.getElementById("btnHabilitarEdicion").style.display = "none";
+        document.getElementById("btnGuardar").textContent = "💾 Guardar Cambios";
+        document.getElementById("btnGuardar").style.display = "inline-block";
+
+        document.getElementById("nombre_cliente").focus();
+    }
+
+    function resetearIndicadoresOrden() {
+        ['codigo_cliente', 'nombre_cliente', 'cantidad_extintores', 'razon_social', 'cuit', 'nombre_contacto', 'direccion', 'telefono', 'observaciones'].forEach(col => {
+            const span = document.getElementById(`sort_${col}`);
+            if (span) span.textContent = '↕';
+        });
+    }
+
+    function ordenarConExtintores() {
+        if (columnaOrdenActual === 'cantidad_extintores') {
+            ordenAscendente = !ordenAscendente;
+        } else {
+            columnaOrdenActual = 'cantidad_extintores';
+            ordenAscendente = true;
+        }
+
+        resetearIndicadoresOrden();
+        document.getElementById('sort_cantidad_extintores').textContent = ordenAscendente ? '▲' : '▼';
+
+        clientesFiltrados.sort((a, b) => {
+            const cantA = contarExtintoresDeCliente(a);
+            const cantB = contarExtintoresDeCliente(b);
+            return ordenAscendente ? cantA - cantB : cantB - cantA;
+        });
+
+        renderizarTabla(clientesFiltrados);
+    }
+
+    // Ordenar tabla al hacer clic en los encabezados
+    function ordenarTabla(columna) {
+        if (columnaOrdenActual === columna) {
+            ordenAscendente = !ordenAscendente;
+        } else {
+            columnaOrdenActual = columna;
+            ordenAscendente = true;
+        }
+
+        resetearIndicadoresOrden();
+        document.getElementById(`sort_${columna}`).textContent = ordenAscendente ? '▲' : '▼';
+
+        clientesFiltrados.sort((a, b) => {
+            let valA = (a[columna] || '').toString().toLowerCase();
+            let valB = (b[columna] || '').toString().toLowerCase();
+
+            if (valA < valB) return ordenAscendente ? -1 : 1;
+            if (valA > valB) return ordenAscendente ? 1 : -1;
+            return 0;
+        });
+
+        renderizarTabla(clientesFiltrados);
+    }
+
+    // Renderizar la tabla de clientes
+    function renderizarTabla(data) {
+        const tbody = document.getElementById("tablaClientesBody");
+        tbody.innerHTML = "";
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #777;">No se encontraron clientes con los criterios indicados.</td></tr>`;
+            return;
+        }
+
+        data.forEach(c => {
+            const cantExt = contarExtintoresDeCliente(c);
+            let tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><strong>${escapeHtml(c.codigo_cliente || '-')}</strong></td>
+                <td><strong>${escapeHtml(c.nombre_cliente || '-')}</strong></td>
+                <td style="text-align:center;"><strong>${cantExt}</strong></td>
+                <td>${escapeHtml(c.razon_social || '-')}</td>
+                <td>${escapeHtml(c.cuit || '-')}</td>
+                <td>${escapeHtml(c.nombre_contacto || '-')}</td>
+                <td>${escapeHtml(c.direccion || '-')}</td>
+                <td>${escapeHtml(c.telefono || '-')}</td>
+                <td>${escapeHtml(c.observaciones || '-')}</td>
+                <td class="acciones-td">
+                    <button class="btn btn-editar" onclick="prepararEdicion('${escapeHtml(c.id)}')" title="Editar">✏️</button>
+                    <button class="btn btn-eliminar" onclick="eliminarCliente('${escapeHtml(c.id)}')" title="Eliminar">🗑️</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // Actualizar también la tabla extintores si vincula clientes por código o por nombre
+    async function sincronizarNombreEnExtintores(codigoCliente, nombreViejo, nombreNuevo) {
+        if (!nombreNuevo || nombreViejo === nombreNuevo) return;
+        if (codigoCliente) {
+            await _supabase
+                .from('extintores')
+                .update({ cliente: nombreNuevo })
+                .eq('codigo_cliente', codigoCliente);
+        }
+        if (nombreViejo) {
+            await _supabase
+                .from('extintores')
+                .update({ cliente: nombreNuevo })
+                .eq('cliente', nombreViejo);
+        }
+    }
+
+    // Guardar cambios (en edición) o guardar cliente nuevo (en modo agregar)
+    async function guardarCliente() {
+        const id = document.getElementById("clienteId").value;
+        const nombre_cliente = document.getElementById("nombre_cliente").value.trim();
+
+        if (!nombre_cliente) {
+            alert("⚠️ El nombre comercial del cliente es obligatorio.");
+            return;
+        }
+
+        // Evitar duplicar el nombre de otro cliente distinto
+        const yaExisteOtro = clientesCache.find(
+            c => c.id != id && c.nombre_cliente && c.nombre_cliente.toLowerCase() === nombre_cliente.toLowerCase()
+        );
+        if (yaExisteOtro) {
+            alert("⚠️ Ya existe otro cliente registrado con ese nombre comercial.");
+            return;
+        }
+
+        const razon_social = document.getElementById("razon_social").value.trim();
+        const cuit = document.getElementById("cuit").value.trim();
+        const nombre_contacto = document.getElementById("nombre_contacto").value.trim();
+        const direccion = document.getElementById("direccion").value.trim();
+        const telefono = document.getElementById("telefono").value.trim();
+        const observaciones = document.getElementById("observaciones").value.trim();
+
+        if (id) {
+            const clienteActual = clientesCache.find(c => c.id == id);
+            const codigoFijo = (clienteActual && clienteActual.codigo_cliente)
+                ? clienteActual.codigo_cliente
+                : document.getElementById("codigo_cliente").value.trim() || null;
+
+            const datosEdicion = {
+                nombre_cliente,
+                razon_social: razon_social || null,
+                cuit: cuit || null,
+                nombre_contacto: nombre_contacto || null,
+                direccion: direccion || null,
+                telefono: telefono || null,
+                observaciones: observaciones || null
+            };
+
+            const { data: actualizado, error } = await _supabase
+                .from('clientes')
+                .update(datosEdicion)
+                .eq('id', id)
+                .select();
+
+            if (error) {
+                alert("⚠️ Error al actualizar el cliente: " + error.message);
+                return;
+            }
+
+            if (!actualizado || actualizado.length === 0) {
+                alert("⚠️ No se pudo actualizar en Supabase (revisá los permisos UPDATE de la tabla clientes).");
+                return;
+            }
+
+            await sincronizarNombreEnExtintores(codigoFijo, nombreOriginalActual, nombre_cliente);
+
+            alert("✅ Cambios guardados con éxito.");
+            await cargarDatos();
+            seleccionarModo('buscar');
+        } else {
+            const codigoGenerado = document.getElementById("codigo_cliente").value.trim() || obtenerSiguienteCodigoCliente();
+
+            const datosNuevo = {
+                codigo_cliente: codigoGenerado,
+                nombre_cliente,
+                razon_social: razon_social || null,
+                cuit: cuit || null,
+                nombre_contacto: nombre_contacto || null,
+                direccion: direccion || null,
+                telefono: telefono || null,
+                observaciones: observaciones || null
+            };
+
+            const { error } = await _supabase
+                .from('clientes')
+                .insert([datosNuevo]);
+
+            if (error) {
+                alert("⚠️ Error al guardar el cliente: " + error.message);
+                return;
+            }
+
+            alert(`✅ Cliente guardado con éxito (Código asignado: ${codigoGenerado}).`);
+            await cargarDatos();
+            seleccionarModo('agregar');
+        }
+    }
+
+    // Editar directamente desde el botón ✏️ de una fila de la tabla
+    function prepararEdicion(id) {
+        const c = clientesCache.find(item => item.id == id);
+        if (!c) return;
+
+        modoActual = 'buscar';
+        document.getElementById("tabModoBuscar").className = "btn-modo activo-buscar";
+        document.getElementById("tabModoAgregar").className = "btn-modo";
+
+        mostrarClienteEncontrado(c);
+        activarEdicionClienteCargado();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Eliminar Cliente (bloqueado si tiene extintores asignados)
+    async function eliminarCliente(id) {
+        const clienteObj = clientesCache.find(item => item.id == id);
+        const cantExt = contarExtintoresDeCliente(clienteObj);
+
+        if (cantExt > 0) {
+            alert(`⛔ No se puede eliminar este cliente porque tiene ${cantExt} extintor(es) asignado(s).`);
+            return;
+        }
+
+        if (!confirm("⚠️ ¿Estás seguro de eliminar este cliente?")) return;
+
+        const { error } = await _supabase
+            .from('clientes')
+            .delete()
+            .eq('id', id);
+
+        if (error) {
+            alert("⚠️ No se pudo eliminar el cliente: " + error.message);
+            return;
+        }
+
+        alert("🗑️ Cliente eliminado correctamente.");
+        await cargarDatos();
+        seleccionarModo(modoActual);
+    }
+
+    // Utilidad para escapar texto y prevenir XSS
+    function escapeHtml(text) {
+        if (!text) return '';
+        return text
+            .toString()
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>
