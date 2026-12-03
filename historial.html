@@ -135,7 +135,6 @@
             color: #fff;
         }
 
-        /* Grilla de filtros por tipo de movimiento */
         .panel-tipos-movimiento {
             background-color: #f8fafc;
             border: 1px solid #cbd5e1;
@@ -271,7 +270,6 @@
             cursor: pointer;
         }
 
-        /* Menú secreto */
         .panel-secreto {
             display: none;
             flex-wrap: wrap;
@@ -474,7 +472,6 @@
             vertical-align: middle;
         }
 
-        /* Estilos de impresión */
         @media print {
             @page {
                 size: landscape;
@@ -608,7 +605,6 @@
             </label>
         </div>
 
-        <!-- Menú secreto (se abre con 5 toques en el título) -->
         <div id="panelSecreto" class="panel-secreto">
             <div class="panel-secreto-acciones">
                 <span class="panel-secreto-info" id="contadorSeleccionados">0 seleccionados</span>
@@ -802,7 +798,7 @@
         }
 
         function obtenerValorFechaCruda(reg) {
-            return reg.fecha_revision || reg.fecha || reg.fecha_movimiento || reg.fecha_registro || null;
+            return reg.fecha_revision || reg.fecha || reg.fecha_movimiento || reg.fecha_registro || reg.created_at || null;
         }
 
         function convertirFechaAObjeto(valorFecha) {
@@ -1000,11 +996,11 @@
         }
 
         function claveAgrupacionExtintor(reg) {
+            const claveNat = claveNaturalExtintor(reg);
+            if (claveNat) return claveNat;
             if (reg.extintor_id !== undefined && reg.extintor_id !== null && String(reg.extintor_id).trim() !== "") {
                 return "id:" + String(reg.extintor_id).trim();
             }
-            const claveNat = claveNaturalExtintor(reg);
-            if (claveNat) return claveNat;
             return "reg:" + String(reg.id || Math.random());
         }
 
@@ -1322,10 +1318,11 @@
                     ""
                 ).trim();
                 const razon = cli.razon_social ? String(cli.razon_social).trim() : "";
+                const codigo_cliente = cli.codigo_cliente ? String(cli.codigo_cliente).trim() : "";
                 if (!nombre) return;
                 const clave = Configuracion.normalizar(nombre);
                 if (!mapaClientes.has(clave)) {
-                    mapaClientes.set(clave, { nombre, razon });
+                    mapaClientes.set(clave, { nombre, razon, codigo_cliente });
                 }
             });
 
@@ -1335,20 +1332,56 @@
             controladoresCliente.forEach(ctrl => ctrl?.actualizarClientes(listaClientesUnicos));
         }
 
+        async function consultarTodoPaginado(tabla, ordenColumna = null, ascendente = false) {
+            const tamanoPagina = 1000;
+            let desde = 0;
+            const acumulados = [];
+
+            while (true) {
+                let query = _supabase
+                    .from(tabla)
+                    .select("*")
+                    .range(desde, desde + tamanoPagina - 1);
+
+                if (ordenColumna) {
+                    query = query.order(ordenColumna, { ascending: ascendente });
+                }
+
+                const { data, error } = await query;
+                if (error) {
+                    if (ordenColumna && desde === 0) {
+                        const fallback = await _supabase
+                            .from(tabla)
+                            .select("*")
+                            .range(desde, desde + tamanoPagina - 1);
+                        return { data: fallback.data || [], error: fallback.error };
+                    }
+                    return { data: acumulados, error };
+                }
+
+                if (!Array.isArray(data) || data.length === 0) break;
+                acumulados.push(...data);
+                if (data.length < tamanoPagina) break;
+                desde += tamanoPagina;
+            }
+
+            return { data: acumulados, error: null };
+        }
+
         async function cargarDatosIniciales(mantenerVista = false) {
             const estado = document.getElementById("estadoConsulta");
             if (!mantenerVista) {
-                estado.textContent = "Cargando datos...";
+                estado.textContent = "Cargando movimientos del historial...";
                 await cargarClientesDesdeTabla();
             }
 
             const [resHist, resExt] = await Promise.all([
-                _supabase.from("historial_revisiones").select("*").limit(5000),
-                _supabase.from("extintores").select("*").limit(10000)
+                consultarTodoPaginado("historial_revisiones", "fecha_revision", false),
+                consultarTodoPaginado("extintores")
             ]);
 
             if (resHist.error) {
-                estado.textContent = "Error al cargar historial: " + resHist.error.message;
+                estado.textContent = "Error al cargar historial_revisiones: " + resHist.error.message;
                 return;
             }
 
@@ -1356,11 +1389,7 @@
             registrosExtintoresCrudos = resExt.data || [];
             seriesPorExtintor = construirSeriesCronologicas(registrosHistorialCrudos, registrosExtintoresCrudos);
 
-            if (mantenerVista && huboBusquedaActiva) {
-                aplicarFiltros();
-            } else if (!mantenerVista) {
-                estado.textContent = "Completá los filtros deseados (o dejalos vacíos para ver todos) y presioná Buscar.";
-            }
+            aplicarFiltros();
         }
 
         function actualizarEstadisticas(bloques) {
@@ -1497,7 +1526,7 @@
             actualizarEstadisticas(bloquesFiltrados);
             renderizarTabla(bloquesFiltrados);
             const totalFilas = bloquesFiltrados.reduce((acc, b) => acc + b.filas.length, 0);
-            estado.textContent = `Mostrando ${totalFilas} filas en ${bloquesFiltrados.length} equipos.`;
+            estado.textContent = `Mostrando ${totalFilas} filas en ${bloquesFiltrados.length} equipos (total en historial: ${registrosHistorialCrudos.length}).`;
         }
 
         function armarCeldasFila(filaInfo) {
@@ -1718,7 +1747,6 @@
                 }
             });
 
-            // Disparador secreto: 5 toques seguidos en el título
             let contadorToquesTitulo = 0;
             let timerToquesTitulo = null;
             document.getElementById("tituloHistorial").addEventListener("click", () => {
