@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vivatec - Imprimir Oblea</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @page {
+            size: 9.5cm 16.6cm;
+            margin: 0;
+        }
+
+        :root {
+            --print-rotacion: 90deg;
+            --print-left: 9.5cm;
+            --tamano-letra: 8pt;
+            --tamano-firma: 8pt;
+            --tamano-sello: 8pt;
+            --escala-firma: 1;
+
+            --linea1-top: 29.9mm;
+            --linea1-left: 10mm;
+
+            --linea2-top: 38.9mm;
+
+            --linea22-left: 78mm;
+
+            --linea3-top: 48.9mm;
+
+            --linea5-left: 10mm;
+
+            --linea6-left: 55mm;
+
+            --linea7-top: 73mm;
+            --linea7-left: 9mm;
+
+            --sello-top: 48.9mm;
+            --sello-left: 82mm;
+            --ancho-sello: 52mm;
+
+            --firma-top: 62mm;
+            --firma-left: 90mm;
+            --ancho-firma: 35mm;
+
+            --ancho-extintor: 24mm;
+            --ancho-ano-fab: 14mm;
+            --ancho-vto-ph: 12mm;
+            --ancho-capacidad: 10mm;
+            --ancho-agente: 19mm;
+
+            --ancho-r2-c1: 24mm;
+            --ancho-r2-c2: 14mm;
+            --ancho-r2-c3: max(5mm, calc((var(--ancho-extintor) + var(--ancho-ano-fab) + var(--ancho-vto-ph) + var(--ancho-capacidad) + var(--ancho-agente)) - (var(--ancho-r2-c1) + var(--ancho-r2-c2))));
+
+            --ancho-r22-extintor: 24mm;
+            --ancho-r22-vto-ph: 12mm;
+
+            --ancho-r3-mes: 12mm;
+            --ancho-r3-anio: 12mm;
+
+            --ancho-r4-mes: 12mm;
+            --ancho-r4-anio: 12mm;
+
+            --ancho-r5-ub: 35mm;
+
+            --ancho-r6-ub: 35mm;
+
+            --ancho-r7-c1: 24mm;
+            --ancho-r7-c2: 14mm;
+        }
+
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #000; }
+
+        .control-panel {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            width: 315px;
+            max-width: calc(100vw - 24px);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.97);
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+            border: 1px solid #d5dce3;
+            text-align: left;
+        }
+        .control-panel h3 {
+            margin: 0 0 8px 0;
+            font-size: 13.5px;
+            color: #1f2d3d;
+        }
+        .control-panel label {
+            font-weight: bold;
+            font-size: 12px;
+            display: block;
+            margin-bottom: 3px;
+            color: #333;
+        }
+
+        .badge-tipo {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 4px;
+            background: #2980b9;
+            color: #fff;
+        }
+        .badge-tipo.vehicular {
+            background: #8e44ad;
+        }
+
+        .estado-guardado {
+            padding: 6px 8px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            border: 1px solid #27ae60;
+            background: #eafaf1;
+            color: #1e8449;
+            transition: all 0.2s ease;
+        }
+        .estado-guardado.sin-guardar {
+            border-color: #e67e22;
+            background: #fef5e7;
+            color: #9c640c;
+        }
+
+        .seleccion-actual {
+            font-size: 12px;
+            font-weight: bold;
+            color: #1f4e78;
+            background: #eef6fc;
+            border: 1px solid #c6def5;
+            border-radius: 5px;
+            padding: 5px 8px;
+            margin-bottom: 8px;
+        }
+
+        .fila-slider {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 4px 0 9px 0;
+        }
+        .fila-slider:last-child {
+            margin-bottom: 0;
+        }
+
+        .btn-paso {
+            flex: 0 0 24px;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 1px solid #b8c7d6;
+            border-radius: 4px;
+            background: #eef3f8;
+            color: #1f2d3d;
+            font-size: 14px;
+            font-weight: bold;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-paso:hover {
+            background: #2980b9;
+            border-color: #2980b9;
+            color: #fff;
+        }
+        .btn-paso:active {
+            transform: scale(0.95);
+        }
+
+        .control-panel input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1 1 auto;
+            width: 100%;
+            height: 6px;
+            background: #dce3ea;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            margin: 0;
+        }
+        .control-panel input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #2980b9;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        .control-panel input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #2980b9;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        .control-box {
+            background: #f8f9fa;
+            border: 1px solid #e1e4e8;
+            border-radius: 6px;
+            padding: 7px 9px;
+            margin-bottom: 8px;
+        }
+        .control-box select {
+            width: 100%;
+            padding: 5px 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            background: #fff;
+        }
+
+        .nota-impresion {
+            background: #eef6fc;
+            border-left: 3px solid #2980b9;
+            color: #1f4e78;
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-bottom: 8px;
+            line-height: 1.35;
+        }
+
+        .estado-margen {
+            padding: 6px 8px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            border: 1px solid #27ae60;
+            background: #eafaf1;
+            color: #1e8449;
+            transition: all 0.2s ease;
+        }
+        .estado-margen.fuera {
+            border-color: #c0392b;
+            background: #fdedec;
+            color: #922b21;
+        }
+
+        .acciones-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            justify-content: space-between;
+        }
+
+        .zona-calibracion {
+            max-width: 760px;
+            margin: 18px auto 0 auto;
+            padding-right: 330px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        @media (max-width: 1080px) {
+            .zona-calibracion {
+                padding-right: 0;
+                margin-top: 545px;
+            }
+            .control-panel {
+                left: 12px;
+                right: 12px;
+                width: auto;
+                max-width: none;
+            }
+        }
+
+        .marco-hoja-preview {
+            width: 16.6cm;
+            height: 9.5cm;
+            max-width: 100%;
+            border: 2px solid #2c3e50;
+            background: repeating-linear-gradient(
+                45deg,
+                #ffffff,
+                #ffffff 10px,
+                #f8f9fa 10px,
+                #f8f9fa 20px
+            );
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+            position: relative;
+            overflow: visible;
+            box-sizing: border-box;
+            padding: 0;
+        }
+
+        .marco-hoja-preview.desborda {
+            border-color: #c0392b;
+            box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.25);
+        }
+
+        .etiqueta-medida-hoja {
+            position: absolute;
+            top: -20px;
+            left: 0;
+            font-size: 11px;
+            font-weight: bold;
+            color: #2c3e50;
+            background: #e9ecef;
+            padding: 2px 8px;
+            border-radius: 4px 4px 0 0;
+        }
+
+        .marco-hoja-preview.desborda .etiqueta-medida-hoja {
+            background: #c0392b;
+            color: #fff;
+        }
+
+        .btn-accion {
+            background: #2980b9;
+            color: white;
+            border: none;
+            padding: 6px 9px;
+            font-size: 11.5px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            flex: 1 1 auto;
+        }
+        .btn-accion:hover { background: #1f618d; }
+        .btn-guardar { background: #27ae60; }
+        .btn-guardar:hover { background: #1e8449; }
+        .btn-cargar { background: #8e44ad; }
+        .btn-cargar:hover { background: #6c3483; }
+        .btn-volver { background: #7f8c8d; }
+        .btn-volver:hover { background: #626567; }
+
+        .oblea-container {
+            width: 100%;
+            height: 100%;
+            border: 2px dashed #27ae60;
+            background: rgba(255, 255, 255, 0.94);
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            position: relative;
+            font-size: var(--tamano-letra);
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .oblea-container.fuera-margen {
+            border: 2px solid #c0392b !important;
+            background: rgba(253, 237, 236, 0.95) !important;
+        }
+
+        .elemento-seleccionable,
+        .campo-item {
+            cursor: pointer;
+        }
+
+        .elemento-seleccionado {
+            outline: 2px solid #e67e22 !important;
+            outline-offset: 1px;
+            background: rgba(230, 126, 34, 0.14) !important;
+        }
+
+        .campo-ancho-activo .caja-dato-guia,
+        .bloque-sello.campo-ancho-activo,
+        .bloque-firma.campo-ancho-activo {
+            border-color: #8e44ad !important;
+            background: rgba(142, 68, 173, 0.18) !important;
+        }
+
+        .elemento-desbordado {
+            outline: 2px solid #e74c3c !important;
+            background: rgba(231, 76, 60, 0.14) !important;
+        }
+
+        .header-oblea {
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            right: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 12px;
+            border-bottom: 1.5px solid #000;
+            padding-bottom: 4px;
+        }
+
+        .linea-1,
+        .linea-2,
+        .linea-22,
+        .linea-3,
+        .linea-4,
+        .linea-5,
+        .linea-6,
+        .linea-7 {
+            position: absolute;
+            display: flex;
+            flex-direction: row;
+            justify-content: flex-start;
+            align-items: center;
+            gap: 0;
+            margin: 0;
+            padding: 0;
+            font-weight: bold;
+            font-size: var(--tamano-letra);
+        }
+
+        /* Renglón 5 y 6 ocultos en Oblea General; visibles solo en Oblea Vehicular */
+        .renglon-extra-vehicular {
+            display: none !important;
+        }
+        .oblea-container.modo-vehicular .renglon-extra-vehicular {
+            display: flex !important;
+        }
+
+        .linea-1 { top: var(--linea1-top); left: var(--linea1-left); }
+        .linea-2 { top: var(--linea2-top); left: var(--linea1-left); }
+        .linea-22 { top: var(--linea2-top); left: var(--linea22-left); }
+        .linea-3 { top: var(--linea3-top); left: var(--linea1-left); }
+        .linea-4 { top: var(--linea3-top); left: var(--linea22-left); }
+        .linea-5 { top: var(--linea3-top); left: var(--linea5-left); }
+        .linea-6 { top: var(--linea3-top); left: var(--linea6-left); }
+        .linea-7 { top: var(--linea7-top); left: var(--linea7-left); }
+
+        .bloque-sello {
+            position: absolute;
+            top: var(--sello-top);
+            left: var(--sello-left);
+            width: var(--ancho-sello);
+            font-size: var(--tamano-sello);
+            z-index: 10;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border: 1px dashed #2980b9;
+            background: rgba(41, 128, 185, 0.04);
+            padding: 3px 4px;
+            gap: 1px;
+            color: #000;
+        }
+
+        .sello-renglon {
+            width: 100%;
+            text-align: center;
+            font-size: var(--tamano-sello);
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .sello-nombre { font-weight: bold; font-style: normal; }
+        .sello-titulo { font-weight: bold; font-style: italic; }
+        .sello-matricula { font-weight: bold; font-style: normal; }
+
+        .bloque-firma {
+            position: absolute;
+            top: var(--firma-top);
+            left: var(--firma-left);
+            width: var(--ancho-firma);
+            font-size: var(--tamano-firma);
+            z-index: 20;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px dashed #2980b9;
+            background: transparent;
+            mix-blend-mode: multiply;
+            padding: 1px;
+        }
+
+        .img-firma {
+            display: block;
+            width: 100%;
+            height: auto;
+            max-height: 22mm;
+            object-fit: contain;
+            transform: scale(var(--escala-firma));
+            transform-origin: center center;
+            mix-blend-mode: multiply;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .campo-item {
+            flex: 0 0 auto;
+            box-sizing: border-box;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+        }
+
+        .caja-dato-guia {
+            height: 0.5cm;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-top: 1px dashed #2980b9;
+            border-bottom: 1px dashed #2980b9;
+            border-right: 1px dashed #2980b9;
+            border-left: 1px dashed #2980b9;
+            background: rgba(41, 128, 185, 0.06);
+            box-sizing: border-box;
+            padding: 0 2px;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .campo-item + .campo-item .caja-dato-guia {
+            border-left: none;
+        }
+
+        .campo-extintor .caja-dato-guia  { width: var(--ancho-extintor); }
+        .campo-ano-fab .caja-dato-guia   { width: var(--ancho-ano-fab); }
+        .campo-vto-ph .caja-dato-guia    { width: var(--ancho-vto-ph); }
+        .campo-capacidad .caja-dato-guia { width: var(--ancho-capacidad); }
+        .campo-agente .caja-dato-guia    { width: var(--ancho-agente); }
+
+        .campo-r2-1 .caja-dato-guia { width: var(--ancho-r2-c1); }
+        .campo-r2-2 .caja-dato-guia { width: var(--ancho-r2-c2); }
+        .campo-r2-3 .caja-dato-guia { width: var(--ancho-r2-c3); }
+
+        .campo-r22-extintor .caja-dato-guia { width: var(--ancho-r22-extintor); }
+        .campo-r22-vto-ph .caja-dato-guia   { width: var(--ancho-r22-vto_ph); }
+
+        .campo-r3-mes .caja-dato-guia  { width: var(--ancho-r3-mes); }
+        .campo-r3-anio .caja-dato-guia { width: var(--ancho-r3-anio); }
+
+        .campo-r4-mes .caja-dato-guia  { width: var(--ancho-r4-mes); }
+        .campo-r4-anio .caja-dato-guia { width: var(--ancho-r4-anio); }
+
+        .campo-r5-ub .caja-dato-guia { width: var(--ancho-r5-ub); }
+
+        .campo-r6-ub .caja-dato-guia { width: var(--ancho-r6-ub); }
+
+        .campo-r7-1 .caja-dato-guia { width: var(--ancho-r7-c1); }
+        .campo-r7-2 .caja-dato-guia { width: var(--ancho-r7-c2); }
+
+        .valor-dato {
+            font-size: var(--tamano-letra);
+            font-weight: bold;
+            color: #000;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+            width: 100%;
+            display: block;
+        }
+
+        .valor-vto-destacado {
+            font-size: var(--tamano-letra);
+            font-weight: bold;
+            color: #000;
+        }
+
+        @media print {
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+            }
+            .no-print, .etiqueta-medida-hoja, .estado-margen, .estado-guardado { display: none !important; }
+
+            .oblea-container:not(.modo-vehicular) .renglon-extra-vehicular {
+                display: none !important;
+            }
+
+            .zona-calibracion {
+                display: block !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding-right: 0 !important;
+            }
+
+            .marco-hoja-preview {
+                border: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: auto !important;
+                height: auto !important;
+                max-width: none !important;
+                overflow: visible !important;
+            }
+            
+            .oblea-container { 
+                box-sizing: border-box !important;
+                border: none !important; 
+                margin: 0 !important; 
+                padding: 0 !important; 
+                width: 16.6cm !important;
+                height: 9.5cm !important;
+                max-width: 16.6cm !important;
+                max-height: 9.5cm !important;
+                box-shadow: none !important; 
+                background: transparent !important; 
+                font-size: var(--tamano-letra) !important;
+                transform: rotate(var(--print-rotacion)) !important;
+                transform-origin: top left !important;
+                position: fixed !important;
+                top: 0 !important;
+                left: var(--print-left) !important;
+                overflow: hidden !important;
+            }
+
+            .elemento-seleccionado,
+            .campo-ancho-activo .caja-dato-guia,
+            .bloque-sello.campo-ancho-activo,
+            .bloque-firma.campo-ancho-activo,
+            .elemento-desbordado {
+                outline: none !important;
+                background: transparent !important;
+            }
+            
+            .linea-1 { position: absolute !important; top: var(--linea1-top) !important; left: var(--linea1-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-2 { position: absolute !important; top: var(--linea2-top) !important; left: var(--linea1-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-22 { position: absolute !important; top: var(--linea2-top) !important; left: var(--linea22-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-3 { position: absolute !important; top: var(--linea3-top) !important; left: var(--linea1-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-4 { position: absolute !important; top: var(--linea3-top) !important; left: var(--linea22-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-5 { position: absolute !important; top: var(--linea3-top) !important; left: var(--linea5-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-6 { position: absolute !important; top: var(--linea3-top) !important; left: var(--linea6-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .linea-7 { position: absolute !important; top: var(--linea7-top) !important; left: var(--linea7-left) !important; font-size: var(--tamano-letra) !important; box-sizing: border-box !important; border-bottom: none !important; gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+
+            .bloque-sello {
+                position: absolute !important;
+                top: var(--sello-top) !important;
+                left: var(--sello-left) !important;
+                width: var(--ancho-sello) !important;
+                font-size: var(--tamano-sello) !important;
+                z-index: 10 !important;
+                border: none !important;
+                background: transparent !important;
+                outline: none !important;
+                padding: 0 !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+            }
+
+            .sello-renglon { font-size: var(--tamano-sello) !important; text-align: center !important; color: #000 !important; }
+            .sello-titulo { font-style: italic !important; }
+
+            .bloque-firma {
+                position: absolute !important;
+                top: var(--firma-top) !important;
+                left: var(--firma-left) !important;
+                width: var(--ancho-firma) !important;
+                font-size: var(--tamano-firma) !important;
+                z-index: 20 !important;
+                border: none !important;
+                background: transparent !important;
+                mix-blend-mode: multiply !important;
+                outline: none !important;
+                padding: 0 !important;
+            }
+
+            .img-firma {
+                transform: scale(var(--escala-firma)) !important;
+                transform-origin: center center !important;
+            }
+
+            .campo-item,
+            .campo-item + .campo-item .caja-dato-guia,
+            .caja-dato-guia {
+                border: none !important;
+                border-left: none !important;
+                border-right: none !important;
+                background: transparent !important;
+                outline: none !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                justify-content: center !important;
+                align-items: center !important;
+                text-align: center !important;
+            }
+
+            .valor-dato { font-size: var(--tamano-letra) !important; font-weight: bold !important; color: #000 !important; text-align: center !important; }
+            .valor-vto-destacado { font-size: var(--tamano-letra) !important; font-weight: bold !important; color: #000 !important; text-align: center !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="control-panel no-print">
+    <h3>
+        🖨️ Config. Oblea
+        <span id="badgeTipoOblea" class="badge-tipo">GENERAL</span>
+    </h3>
+
+    <div id="estadoGuardado" class="estado-guardado">
+        ✅ Configuración guardada
+    </div>
+
+    <div class="control-box">
+        <label for="selectTipoOblea">Tipo de oblea en edición:</label>
+        <select id="selectTipoOblea" onchange="cambiarTipoObleaManual(this.value)">
+            <option value="general">Oblea General</option>
+            <option value="vehicular">Oblea Vehicular (+2 renglones)</option>
+        </select>
+    </div>
+
+    <div class="nota-impresion">
+        <strong>1 clic</strong> en renglón/sello/firma = mover · <strong>Doble clic</strong> en campo/sello/firma = ancho en slider horizontal.
+    </div>
+
+    <div id="estadoMargen" class="estado-margen">
+        ✅ Dentro de márgenes (16,6 × 9,5 cm).
+    </div>
+
+    <div class="control-box">
+        <div id="textoSeleccionado" class="seleccion-actual">
+            Seleccionado: Renglón 1
+        </div>
+
+        <label for="sliderVertical">
+            Vertical: <span id="valVertical">29.9</span> <span id="unidadVertical">mm</span>
+        </label>
+        <div class="fila-slider">
+            <button type="button" class="btn-paso" title="Disminuir vertical 0.5 mm" onclick="ajustarConBoton('vertical', -0.5)">−</button>
+            <input type="range" id="sliderVertical" min="0" max="95" step="0.5" value="29.9" oninput="aplicarSliderVertical(this.value)">
+            <button type="button" class="btn-paso" title="Aumentar vertical 0.5 mm" onclick="ajustarConBoton('vertical', 0.5)">+</button>
+        </div>
+
+        <label for="sliderHorizontal">
+            <span id="etiquetaHorizontal">Horizontal:</span> <span id="valHorizontal">10</span> <span id="unidadHorizontal">mm</span>
+        </label>
+        <div class="fila-slider">
+            <button type="button" class="btn-paso" title="Disminuir horizontal 0.5 mm" onclick="ajustarConBoton('horizontal', -0.5)">−</button>
+            <input type="range" id="sliderHorizontal" min="0" max="166" step="0.5" value="10" oninput="aplicarSliderHorizontal(this.value)">
+            <button type="button" class="btn-paso" title="Aumentar horizontal 0.5 mm" onclick="ajustarConBoton('horizontal', 0.5)">+</button>
+        </div>
+    </div>
+
+    <div class="control-box">
+        <label for="sliderTamanoLetra">
+            Tamaño de letra (demás): <span id="valTamanoLetra">8</span> pt
+        </label>
+        <div class="fila-slider">
+            <button type="button" class="btn-paso" title="Disminuir tamaño de letra 0.5 pt" onclick="ajustarTamanoLetra(-0.5)">−</button>
+            <input type="range" id="sliderTamanoLetra" min="6" max="20" step="0.5" value="8" oninput="aplicarTamanoLetra(this.value)">
+            <button type="button" class="btn-paso" title="Aumentar tamaño de letra 0.5 pt" onclick="ajustarTamanoLetra(0.5)">+</button>
+        </div>
+
+        <label for="sliderTamanoFirma">
+            Tamaño de firma: <span id="valTamanoFirma">8</span> pt
+        </label>
+        <div class="fila-slider">
+            <button type="button" class="btn-paso" title="Disminuir tamaño de firma 0.5 pt" onclick="ajustarTamanoFirma(-0.5)">−</button>
+            <input type="range" id="sliderTamanoFirma" min="6" max="20" step="0.5" value="8" oninput="aplicarTamanoFirma(this.value)">
+            <button type="button" class="btn-paso" title="Aumentar tamaño de firma 0.5 pt" onclick="ajustarTamanoFirma(0.5)">+</button>
+        </div>
+
+        <label for="sliderTamanoSello">
+            Tamaño de sello: <span id="valTamanoSello">8</span> pt
+        </label>
+        <div class="fila-slider">
+            <button type="button" class="btn-paso" title="Disminuir tamaño de sello 0.5 pt" onclick="ajustarTamanoSello(-0.5)">−</button>
+            <input type="range" id="sliderTamanoSello" min="6" max="20" step="0.5" value="8" oninput="aplicarTamanoSello(this.value)">
+            <button type="button" class="btn-paso" title="Aumentar tamaño de sello 0.5 pt" onclick="ajustarTamanoSello(0.5)">+</button>
+        </div>
+    </div>
+
+    <div class="control-box">
+        <label for="selectRotacion">Rotación al imprimir:</label>
+        <select id="selectRotacion" onchange="cambiarRotacionImpresion(this.value)">
+            <option value="90deg" selected>90° (Horario)</option>
+            <option value="0deg">0° (Sin rotar)</option>
+            <option value="-90deg">-90° (Antihorario)</option>
+            <option value="180deg">180°</option>
+        </select>
+    </div>
+
+    <div class="acciones-panel">
+        <button id="btnGuardarBD" class="btn-accion btn-guardar" onclick="guardarConfiguracionEnBD()">💾 Grabar</button>
+        <button id="btnCargarBD" class="btn-accion btn-cargar" onclick="cargarUltimoGrabado(true)">📂 Cargar</button>
+        <button class="btn-accion" onclick="window.print()">🖨️ Imprimir</button>
+        <button class="btn-accion btn-volver" onclick="window.location.href='gestion.html'">⬅️ Gestión</button>
+    </div>
+</div>
+
+<div class="zona-calibracion">
+    <div id="marcoHoja" class="marco-hoja-preview">
+        <span class="etiqueta-medida-hoja">HOJA / OBLEA: 16,6 cm × 9,5 cm</span>
+
+        <div class="oblea-container" id="obleaCard">
+            <div id="headerOblea" class="header-oblea no-print">
+                VIVATEC - OBLEA GENERAL
+            </div>
+
+            <!-- RENGLÓN 1 -->
+            <div id="linea1" class="linea-1 elemento-seleccionable" data-elemento="linea1" onclick="programarSeleccionElemento('linea1', event)">
+                <div class="campo-item campo-extintor" data-ancho-key="ancho_extintor" data-ancho-label="Renglón 1 - Extintor N°" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblExtintor" class="valor-dato">-</span></div>
+                </div>
+                <div class="campo-item campo-ano-fab" data-ancho-key="ancho_ano_fab" data-ancho-label="Renglón 1 - Año Fab." ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblAnoFab" class="valor-dato">-</span></div>
+                </div>
+                <div class="campo-item campo-vto-ph" data-ancho-key="ancho_vto_ph" data-ancho-label="Renglón 1 - Vto. P.H." ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblVtoPh" class="valor-dato">-</span></div>
+                </div>
+                <div class="campo-item campo-capacidad" data-ancho-key="ancho_capacidad" data-ancho-label="Renglón 1 - Capacidad" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblCapacidad" class="valor-dato">-</span></div>
+                </div>
+                <div class="campo-item campo-agente" data-ancho-key="ancho_agente" data-ancho-label="Renglón 1 - Agente" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblAgente" class="valor-dato">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN 2 (mismo inicio y mismo final horizontal que Renglón 1) -->
+            <div id="linea2" class="linea-2 elemento-seleccionable" data-elemento="linea2" onclick="programarSeleccionElemento('linea2', event)">
+                <div class="campo-item campo-r2-1" data-ancho-key="ancho_r2_c1" data-ancho-label="Renglón 2 - Campo 1 (VIVATEC)" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span class="valor-dato">VIVATEC</span></div>
+                </div>
+                <div class="campo-item campo-r2-2" data-ancho-key="ancho_r2_c2" data-ancho-label="Renglón 2 - Campo 2 (382)" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span class="valor-dato">382</span></div>
+                </div>
+                <div class="campo-item campo-r2-3" data-ancho-auto="true" ondblclick="avisarAnchoAutomaticoR2C3(event)">
+                    <div class="caja-dato-guia"><span class="valor-dato"></span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN 22 -->
+            <div id="linea22" class="linea-22 elemento-seleccionable" data-elemento="linea22" onclick="programarSeleccionElemento('linea22', event)">
+                <div class="campo-item campo-r22-extintor" data-ancho-key="ancho_r22_extintor" data-ancho-label="Renglón 22 - Extintor N°" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblExtintorR22" class="valor-dato">-</span></div>
+                </div>
+                <div class="campo-item campo-r22-vto-ph" data-ancho-key="ancho_r22_vto_ph" data-ancho-label="Renglón 22 - Venc. P.H." ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblVtoPhR22" class="valor-dato">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN 3 -->
+            <div id="linea3" class="linea-3 elemento-seleccionable" data-elemento="linea3" onclick="programarSeleccionElemento('linea3', event)">
+                <div class="campo-item campo-r3-mes" data-ancho-key="ancho_r3_mes" data-ancho-label="Renglón 3 - Mes" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblMesVto" class="valor-dato valor-vto-destacado">-</span></div>
+                </div>
+                <div class="campo-item campo-r3-anio" data-ancho-key="ancho_r3_anio" data-ancho-label="Renglón 3 - Año" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblAnioVto" class="valor-dato valor-vto-destacado">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN 4 -->
+            <div id="linea4" class="linea-4 elemento-seleccionable" data-elemento="linea4" onclick="programarSeleccionElemento('linea4', event)">
+                <div class="campo-item campo-r4-mes" data-ancho-key="ancho_r4_mes" data-ancho-label="Renglón 4 - Mes" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblMesVtoR4" class="valor-dato valor-vto-destacado">-</span></div>
+                </div>
+                <div class="campo-item campo-r4-anio" data-ancho-key="ancho_r4_anio" data-ancho-label="Renglón 4 - Año" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblAnioVtoR4" class="valor-dato valor-vto-destacado">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN EXTRA VEHICULAR 1 (Renglón 5) -->
+            <div id="linea5" class="linea-5 renglon-extra-vehicular elemento-seleccionable" data-elemento="linea5" onclick="programarSeleccionElemento('linea5', event)">
+                <div class="campo-item campo-r5-ub" data-ancho-key="ancho_r5_ub" data-ancho-label="Renglón 5 (Vehicular) - Ubicación" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblR5Ubicacion" class="valor-dato">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN EXTRA VEHICULAR 2 (Renglón 6) -->
+            <div id="linea6" class="linea-6 renglon-extra-vehicular elemento-seleccionable" data-elemento="linea6" onclick="programarSeleccionElemento('linea6', event)">
+                <div class="campo-item campo-r6-ub" data-ancho-key="ancho_r6_ub" data-ancho-label="Renglón 6 (Vehicular) - Ubicación" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span id="lblR6Ubicacion" class="valor-dato">-</span></div>
+                </div>
+            </div>
+
+            <!-- RENGLÓN 7 (VIVATEC / 382 - General y Vehicular) -->
+            <div id="linea7" class="linea-7 elemento-seleccionable" data-elemento="linea7" onclick="programarSeleccionElemento('linea7', event)">
+                <div class="campo-item campo-r7-1" data-ancho-key="ancho_r7_c1" data-ancho-label="Renglón 7 - Campo 1 (VIVATEC)" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span class="valor-dato">VIVATEC</span></div>
+                </div>
+                <div class="campo-item campo-r7-2" data-ancho-key="ancho_r7_c2" data-ancho-label="Renglón 7 - Campo 2 (382)" ondblclick="seleccionarAnchoCampo(this, event)">
+                    <div class="caja-dato-guia"><span class="valor-dato">382</span></div>
+                </div>
+            </div>
+
+            <!-- BLOQUE SELLO -->
+            <div id="bloqueSello" class="bloque-sello elemento-seleccionable" data-elemento="bloqueSello" data-ancho-key="ancho_sello" data-ancho-label="Sello" onclick="programarSeleccionElemento('bloqueSello', event)" ondblclick="seleccionarAnchoCampo(this, event)">
+                <div class="sello-renglon sello-nombre">IGNACIO REPETTO</div>
+                <div class="sello-renglon sello-titulo">INGENIERO INDUSTRIAL</div>
+                <div class="sello-renglon sello-matricula">C.I.P.B.A Mat 51142</div>
+            </div>
+
+            <!-- BLOQUE FIRMA (IMAGEN) -->
+            <div id="bloqueFirma" class="bloque-firma elemento-seleccionable" data-elemento="bloqueFirma" data-ancho-key="ancho_firma" data-ancho-label="Firma" onclick="programarSeleccionElemento('bloqueFirma', event)" ondblclick="seleccionarAnchoCampo(this, event)">
+                <img id="imgFirma" src="firma.png" alt="Firma" class="img-firma" onerror="this.alt='Colocá firma.png en la carpeta'">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const PX_POR_MM = 96 / 25.4;
+    const TAMANO_LETRA_DEFAULT = 8;
+    const TAMANO_FIRMA_DEFAULT = 8;
+    const TAMANO_SELLO_DEFAULT = 8;
+    const TAMANO_MIN = 6;
+    const TAMANO_MAX = 20;
+
+    let tipoObleaActual = "general";
+    let ubicacionActualEquipo = "-";
+    let hayCambiosSinGuardar = false;
+
+    const ELEMENTOS_CONFIG = {
+        linea1: { nombre: "Renglón 1 (Horiz. R1/R2/R3)", vertical: "linea1_top", horizontal: "linea1_left" },
+        linea2: { nombre: "Renglón 2 (Horiz. R1/R2/R3)", vertical: "linea2_top", horizontal: "linea1_left" },
+        linea22: { nombre: "Renglón 22 (Horiz. R22/R4)", vertical: "linea2_top", horizontal: "linea22_left" },
+        linea3: { nombre: "Renglón 3 (Horiz. R1/R2/R3)", vertical: "linea3_top", horizontal: "linea1_left" },
+        linea4: { nombre: "Renglón 4 (Horiz. R22/R4)", vertical: "linea3_top", horizontal: "linea22_left" },
+        linea5: { nombre: "Renglón 5 (Vehicular)", vertical: "linea3_top", horizontal: "linea5_left" },
+        linea6: { nombre: "Renglón 6 (Vehicular)", vertical: "linea3_top", horizontal: "linea6_left" },
+        linea7: { nombre: "Renglón 7 (VIVATEC / 382)", vertical: "linea7_top", horizontal: "linea7_left" },
+        bloqueSello: { nombre: "Sello", vertical: "sello_top", horizontal: "sello_left" },
+        bloqueFirma: { nombre: "Firma", vertical: "firma_top", horizontal: "firma_left" }
+    };
+
+    const PARAMETROS = {
+        linea1_top: { cssVar: "--linea1-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 29.9, storageKey: "altura_renglon_1" },
+        linea1_left: { cssVar: "--linea1-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 10, storageKey: "pos_x_renglon_1" },
+        ancho_extintor: { cssVar: "--ancho-extintor", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 24, storageKey: "ancho_extintor" },
+        ancho_ano_fab: { cssVar: "--ancho-ano-fab", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 14, storageKey: "ancho_ano_fab" },
+        ancho_vto_ph: { cssVar: "--ancho-vto-ph", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_vto_ph" },
+        ancho_capacidad: { cssVar: "--ancho-capacidad", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 10, storageKey: "ancho_capacidad" },
+        ancho_agente: { cssVar: "--ancho-agente", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 19, storageKey: "ancho_agente" },
+        linea2_top: { cssVar: "--linea2-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 38.9, storageKey: "altura_renglon_2" },
+        ancho_r2_c1: { cssVar: "--ancho-r2-c1", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 24, storageKey: "ancho_r2_c1" },
+        ancho_r2_c2: { cssVar: "--ancho-r2-c2", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 14, storageKey: "ancho_r2_c2" },
+        linea22_left: { cssVar: "--linea22-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 78, storageKey: "pos_x_renglon_22" },
+        ancho_r22_extintor: { cssVar: "--ancho-r22-extintor", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 24, storageKey: "ancho_r22_extintor" },
+        ancho_r22_vto_ph: { cssVar: "--ancho-r22-vto_ph", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_r22_vto_ph" },
+        linea3_top: { cssVar: "--linea3-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 48.9, storageKey: "altura_renglon_3" },
+        ancho_r3_mes: { cssVar: "--ancho-r3-mes", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_r3_mes" },
+        ancho_r3_anio: { cssVar: "--ancho-r3-anio", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_r3_anio" },
+        ancho_r4_mes: { cssVar: "--ancho-r4-mes", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_r4_mes" },
+        ancho_r4_anio: { cssVar: "--ancho-r4-anio", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 12, storageKey: "ancho_r4_anio" },
+        linea5_left: { cssVar: "--linea5-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 10, storageKey: "pos_x_renglon_5" },
+        ancho_r5_ub: { cssVar: "--ancho-r5-ub", esVertical: false, min: 5, max: 120, step: 0.5, defaultVal: 35, storageKey: "ancho_r5_ub" },
+        linea6_left: { cssVar: "--linea6-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 55, storageKey: "pos_x_renglon_6" },
+        ancho_r6_ub: { cssVar: "--ancho-r6-ub", esVertical: false, min: 5, max: 120, step: 0.5, defaultVal: 35, storageKey: "ancho_r6_ub" },
+        linea7_top: { cssVar: "--linea7-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 73, storageKey: "altura_renglon_7" },
+        linea7_left: { cssVar: "--linea7-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 9, storageKey: "pos_x_renglon_7" },
+        ancho_r7_c1: { cssVar: "--ancho-r7-c1", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 24, storageKey: "ancho_r7_c1" },
+        ancho_r7_c2: { cssVar: "--ancho-r7-c2", esVertical: false, min: 5, max: 80, step: 0.5, defaultVal: 14, storageKey: "ancho_r7_c2" },
+        sello_top: { cssVar: "--sello-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 48.9, storageKey: "altura_sello" },
+        sello_left: { cssVar: "--sello-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 82, storageKey: "pos_x_sello" },
+        ancho_sello: { cssVar: "--ancho-sello", esVertical: false, min: 20, max: 120, step: 0.5, defaultVal: 52, storageKey: "ancho_sello" },
+        firma_top: { cssVar: "--firma-top", esVertical: true, min: 0, max: 95, step: 0.5, defaultVal: 62, storageKey: "altura_firma" },
+        firma_left: { cssVar: "--firma-left", esVertical: false, min: 0, max: 166, step: 0.5, defaultVal: 90, storageKey: "pos_x_firma" },
+        ancho_firma: { cssVar: "--ancho-firma", esVertical: false, min: 8, max: 120, step: 0.5, defaultVal: 35, storageKey: "ancho_firma" }
+    };
+
+    let elementoSeleccionadoId = "linea1";
+    let campoAnchoActivoEl = null;
+    let keyVerticalActual = "linea1_top";
+    let keyHorizontalActual = "linea1_left";
+    let timerClicSimple = null;
+
+    function actualizarEstadoGuardado(sinGuardar) {
+        hayCambiosSinGuardar = Boolean(sinGuardar);
+        const cartel = document.getElementById("estadoGuardado");
+        if (!cartel) return;
+        cartel.classList.toggle("sin-guardar", hayCambiosSinGuardar);
+        cartel.textContent = hayCambiosSinGuardar
+            ? "⚠️ Configuración sin guardar"
+            : "✅ Configuración guardada";
+    }
+
+    function normalizarTamano(valorCrudo, valorPorDefecto) {
+        const num = parseFloat(valorCrudo);
+        if (Number.isNaN(num)) return valorPorDefecto;
+        const clamped = Math.min(TAMANO_MAX, Math.max(TAMANO_MIN, num));
+        return Math.round(clamped * 10) / 10;
+    }
+
+    function obtenerTamanoLetra() {
+        const guardado = leerStorage("tamano_letra_pt");
+        if (guardado === null) return TAMANO_LETRA_DEFAULT;
+        return normalizarTamano(guardado, TAMANO_LETRA_DEFAULT);
+    }
+
+    function setearTamanoLetra(valor, persistir = true) {
+        const limpio = normalizarTamano(valor, TAMANO_LETRA_DEFAULT);
+        document.documentElement.style.setProperty("--tamano-letra", `${limpio}pt`);
+        if (persistir) {
+            guardarStorage("tamano_letra_pt", limpio);
+        }
+        const slider = document.getElementById("sliderTamanoLetra");
+        const etiqueta = document.getElementById("valTamanoLetra");
+        if (slider) slider.value = limpio;
+        if (etiqueta) etiqueta.textContent = limpio;
+    }
+
+    function aplicarTamanoLetra(valor) {
+        setearTamanoLetra(valor, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function ajustarTamanoLetra(delta) {
+        const actual = obtenerTamanoLetra();
+        const nuevo = normalizarTamano(actual + delta, TAMANO_LETRA_DEFAULT);
+        setearTamanoLetra(nuevo, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function obtenerTamanoFirma() {
+        const guardado = leerStorage("tamano_firma_pt");
+        if (guardado === null) return TAMANO_FIRMA_DEFAULT;
+        return normalizarTamano(guardado, TAMANO_FIRMA_DEFAULT);
+    }
+
+    function setearTamanoFirma(valor, persistir = true) {
+        const limpio = normalizarTamano(valor, TAMANO_FIRMA_DEFAULT);
+        const escala = Math.round((limpio / TAMANO_FIRMA_DEFAULT) * 1000) / 1000;
+        document.documentElement.style.setProperty("--tamano-firma", `${limpio}pt`);
+        document.documentElement.style.setProperty("--escala-firma", String(escala));
+        if (persistir) {
+            guardarStorage("tamano_firma_pt", limpio);
+        }
+        const slider = document.getElementById("sliderTamanoFirma");
+        const etiqueta = document.getElementById("valTamanoFirma");
+        if (slider) slider.value = limpio;
+        if (etiqueta) etiqueta.textContent = limpio;
+    }
+
+    function aplicarTamanoFirma(valor) {
+        setearTamanoFirma(valor, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function ajustarTamanoFirma(delta) {
+        const actual = obtenerTamanoFirma();
+        const nuevo = normalizarTamano(actual + delta, TAMANO_FIRMA_DEFAULT);
+        setearTamanoFirma(nuevo, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function obtenerTamanoSello() {
+        const guardado = leerStorage("tamano_sello_pt");
+        if (guardado === null) return TAMANO_SELLO_DEFAULT;
+        return normalizarTamano(guardado, TAMANO_SELLO_DEFAULT);
+    }
+
+    function setearTamanoSello(valor, persistir = true) {
+        const limpio = normalizarTamano(valor, TAMANO_SELLO_DEFAULT);
+        document.documentElement.style.setProperty("--tamano-sello", `${limpio}pt`);
+        if (persistir) {
+            guardarStorage("tamano_sello_pt", limpio);
+        }
+        const slider = document.getElementById("sliderTamanoSello");
+        const etiqueta = document.getElementById("valTamanoSello");
+        if (slider) slider.value = limpio;
+        if (etiqueta) etiqueta.textContent = limpio;
+    }
+
+    function aplicarTamanoSello(valor) {
+        setearTamanoSello(valor, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function ajustarTamanoSello(delta) {
+        const actual = obtenerTamanoSello();
+        const nuevo = normalizarTamano(actual + delta, TAMANO_SELLO_DEFAULT);
+        setearTamanoSello(nuevo, true);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function ajustarConBoton(eje, delta) {
+        const key = eje === "vertical" ? keyVerticalActual : keyHorizontalActual;
+        const slider = document.getElementById(eje === "vertical" ? "sliderVertical" : "sliderHorizontal");
+        const cfg = PARAMETROS[key];
+        if (!cfg || !slider) return;
+
+        const min = parseFloat(slider.min) ?? cfg.min;
+        const max = parseFloat(slider.max) ?? cfg.max;
+        const actual = obtenerValorParametro(key);
+        const nuevo = Math.min(max, Math.max(min, Math.round((actual + delta) * 10) / 10));
+
+        slider.value = nuevo;
+        if (eje === "vertical") {
+            aplicarSliderVertical(nuevo);
+        } else {
+            aplicarSliderHorizontal(nuevo);
+        }
+    }
+
+    function calcularAnchoR2C3() {
+        const totalR1 = obtenerValorParametro("ancho_extintor")
+            + obtenerValorParametro("ancho_ano_fab")
+            + obtenerValorParametro("ancho_vto_ph")
+            + obtenerValorParametro("ancho_capacidad")
+            + obtenerValorParametro("ancho_agente");
+        const usadoR2 = obtenerValorParametro("ancho_r2_c1") + obtenerValorParametro("ancho_r2_c2");
+        return Math.max(5, Math.round((totalR1 - usadoR2) * 10) / 10);
+    }
+
+    function avisarAnchoAutomaticoR2C3(evento) {
+        if (evento) evento.stopPropagation();
+        if (timerClicSimple) {
+            clearTimeout(timerClicSimple);
+            timerClicSimple = null;
+        }
+        const anchoAuto = calcularAnchoR2C3();
+        alert(`El 3.º campo de Renglón 2 tiene ancho automático (${anchoAuto} mm) para terminar exactamente alineado con el final del Renglón 1.`);
+    }
+
+    function convertirSiEraPx(key, valorCrudo) {
+        const num = parseFloat(valorCrudo);
+        if (Number.isNaN(num)) return null;
+        const cfg = PARAMETROS[key];
+        if (cfg && cfg.esVertical && num > 95) {
+            return Math.round((num / PX_POR_MM) * 10) / 10;
+        }
+        return Math.round(num * 10) / 10;
+    }
+
+    function normalizarTipoOblea(valorCrudo) {
+        if (!valorCrudo) return "general";
+        const texto = String(valorCrudo).trim().toLowerCase();
+        if (texto.includes("vehic") || texto === "uso_vehicular") {
+            return "vehicular";
+        }
+        return "general";
+    }
+
+    function obtenerNombreLegibleTipo(tipo) {
+        return tipo === "vehicular" ? "Vehicular" : "General";
+    }
+
+    function actualizarUIPorTipoOblea() {
+        const esVehicular = tipoObleaActual === "vehicular";
+        const badge = document.getElementById("badgeTipoOblea");
+        const header = document.getElementById("headerOblea");
+        const select = document.getElementById("selectTipoOblea");
+        const obleaCard = document.getElementById("obleaCard");
+
+        if (obleaCard) {
+            obleaCard.classList.toggle("modo-vehicular", esVehicular);
+        }
+        if (badge) {
+            badge.textContent = esVehicular ? "VEHICULAR (+2 RENGLONES)" : "GENERAL";
+            badge.classList.toggle("vehicular", esVehicular);
+        }
+        if (header) {
+            header.textContent = esVehicular
+                ? "VIVATEC - OBLEA VEHICULAR (CON 2 RENGLONES EXTRA)"
+                : "VIVATEC - OBLEA GENERAL";
+        }
+        if (select) {
+            select.value = tipoObleaActual;
+        }
+
+        const lblR5 = document.getElementById("lblR5Ubicacion");
+        const lblR6 = document.getElementById("lblR6Ubicacion");
+        if (lblR5) lblR5.textContent = esVehicular ? ubicacionActualEquipo : "";
+        if (lblR6) lblR6.textContent = esVehicular ? ubicacionActualEquipo : "";
+
+        if (!esVehicular && (elementoSeleccionadoId === "linea5" || elementoSeleccionadoId === "linea6")) {
+            aplicarSeleccionElemento("linea1");
+        }
+        document.title = `Vivatec - Imprimir Oblea (${obtenerNombreLegibleTipo(tipoObleaActual)})`;
+    }
+
+    function claveStoragePorTipo(baseKey) {
+        return `vivatec_oblea_${tipoObleaActual}_${baseKey}`;
+    }
+
+    function guardarStorage(claveBase, valor) {
+        try { localStorage.setItem(claveStoragePorTipo(claveBase), String(valor)); } catch (e) {}
+    }
+
+    function leerStorage(claveBase) {
+        try { return localStorage.getItem(claveStoragePorTipo(claveBase)); } catch (e) { return null; }
+    }
+
+    function obtenerValorParametro(key) {
+        const cfg = PARAMETROS[key];
+        if (!cfg) return 0;
+        let guardado = leerStorage(cfg.storageKey);
+        if (guardado === null && key === "linea1_left") {
+            guardado = leerStorage("pos_x_renglon_2") ?? leerStorage("pos_x_renglon_3");
+        }
+        if (guardado === null && key === "linea22_left") {
+            guardado = leerStorage("pos_x_renglon_4");
+        }
+        if (guardado === null) return cfg.defaultVal;
+        const num = convertirSiEraPx(key, guardado);
+        return num === null ? cfg.defaultVal : num;
+    }
+
+    function setearValorParametro(key, valor) {
+        const cfg = PARAMETROS[key];
+        if (!cfg) return;
+        const num = convertirSiEraPx(key, valor);
+        const limpio = num === null ? cfg.defaultVal : num;
+        document.documentElement.style.setProperty(cfg.cssVar, `${limpio}mm`);
+        guardarStorage(cfg.storageKey, limpio);
+    }
+
+    function actualizarResaltadoVisual() {
+        Object.keys(ELEMENTOS_CONFIG).forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle("elemento-seleccionado", !campoAnchoActivoEl && id === elementoSeleccionadoId);
+        });
+        document.querySelectorAll(".campo-ancho-activo").forEach(el => {
+            if (el !== campoAnchoActivoEl) el.classList.remove("campo-ancho-activo");
+        });
+        if (campoAnchoActivoEl) {
+            campoAnchoActivoEl.classList.add("campo-ancho-activo");
+        }
+    }
+
+    function sincronizarSliders() {
+        const cfgV = PARAMETROS[keyVerticalActual];
+        const cfgH = PARAMETROS[keyHorizontalActual];
+
+        if (cfgV) {
+            const valV = obtenerValorParametro(keyVerticalActual);
+            const sV = document.getElementById("sliderVertical");
+            sV.min = cfgV.min;
+            sV.max = cfgV.max;
+            sV.step = cfgV.step;
+            sV.value = valV;
+            document.getElementById("valVertical").textContent = valV;
+            document.getElementById("unidadVertical").textContent = "mm";
+        }
+
+        if (cfgH) {
+            const valH = obtenerValorParametro(keyHorizontalActual);
+            const sH = document.getElementById("sliderHorizontal");
+            sH.min = cfgH.min;
+            sH.max = cfgH.max;
+            sH.step = cfgH.step;
+            sH.value = valH;
+            document.getElementById("valHorizontal").textContent = valH;
+            document.getElementById("unidadHorizontal").textContent = "mm";
+        }
+    }
+
+    function aplicarSeleccionElemento(idElemento) {
+        if (!ELEMENTOS_CONFIG[idElemento]) return;
+        campoAnchoActivoEl = null;
+        elementoSeleccionadoId = idElemento;
+        actualizarResaltadoVisual();
+
+        const cfgEl = ELEMENTOS_CONFIG[idElemento];
+        keyVerticalActual = cfgEl.vertical;
+        keyHorizontalActual = cfgEl.horizontal;
+
+        document.getElementById("textoSeleccionado").textContent = `Seleccionado: ${cfgEl.nombre}`;
+        document.getElementById("etiquetaHorizontal").textContent = "Horizontal:";
+        sincronizarSliders();
+    }
+
+    function programarSeleccionElemento(idElemento, evento) {
+        if (evento) evento.stopPropagation();
+        if (timerClicSimple) clearTimeout(timerClicSimple);
+        timerClicSimple = setTimeout(() => {
+            aplicarSeleccionElemento(idElemento);
+        }, 180);
+    }
+
+    function seleccionarAnchoCampo(elementoCampo, evento) {
+        if (evento) evento.stopPropagation();
+        if (timerClicSimple) {
+            clearTimeout(timerClicSimple);
+            timerClicSimple = null;
+        }
+        const anchoKey = elementoCampo.getAttribute("data-ancho-key");
+        const anchoLabel = elementoCampo.getAttribute("data-ancho-label") || anchoKey;
+        if (!anchoKey || !PARAMETROS[anchoKey]) return;
+
+        const renglonPadre = elementoCampo.closest("[data-elemento]");
+        const idRenglon = renglonPadre ? renglonPadre.getAttribute("data-elemento") : elementoSeleccionadoId;
+        if (idRenglon && ELEMENTOS_CONFIG[idRenglon]) {
+            elementoSeleccionadoId = idRenglon;
+            keyVerticalActual = ELEMENTOS_CONFIG[idRenglon].vertical;
+        }
+
+        campoAnchoActivoEl = elementoCampo;
+        keyHorizontalActual = anchoKey;
+        actualizarResaltadoVisual();
+
+        document.getElementById("textoSeleccionado").textContent = `Ancho: ${anchoLabel}`;
+        document.getElementById("etiquetaHorizontal").textContent = "Ancho:";
+        sincronizarSliders();
+    }
+
+    function aplicarSliderVertical(valor) {
+        const num = parseFloat(valor) || 0;
+        document.getElementById("valVertical").textContent = num;
+        setearValorParametro(keyVerticalActual, num);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function aplicarSliderHorizontal(valor) {
+        const num = parseFloat(valor) || 0;
+        document.getElementById("valHorizontal").textContent = num;
+        setearValorParametro(keyHorizontalActual, num);
+        actualizarEstadoGuardado(true);
+        verificarDesbordeEnPantalla();
+    }
+
+    function recolectarConfiguracionActual() {
+        const valores = {};
+        Object.keys(PARAMETROS).forEach(key => {
+            valores[key] = obtenerValorParametro(key);
+        });
+        valores.ancho_r2_c3 = calcularAnchoR2C3();
+        valores.tamano_letra_pt = obtenerTamanoLetra();
+        valores.tamano_firma_pt = obtenerTamanoFirma();
+        valores.tamano_sello_pt = obtenerTamanoSello();
+        return {
+            configuracion: valores,
+            rotacion: document.getElementById("selectRotacion").value || "90deg"
+        };
+    }
+
+    async function cargarConfiguracionDesdeBD(mostrarAviso = false) {
+        const btn = document.getElementById("btnCargarBD");
+        if (btn && mostrarAviso) {
+            btn.disabled = true;
+            btn.textContent = "⏳ Cargando...";
+        }
+
+        try {
+            const { data, error } = await _supabase
+                .from("config_oblea")
+                .select("configuracion, rotacion")
+                .eq("tipo_oblea", tipoObleaActual)
+                .maybeSingle();
+
+            if (error || !data) {
+                cargarCalibracionGuardada();
+                actualizarEstadoGuardado(false);
+                verificarDesbordeEnPantalla();
+                if (mostrarAviso) {
+                    alert(`ℹ️ No había grabación en la nube para oblea ${obtenerNombreLegibleTipo(tipoObleaActual)}; se cargó lo grabado localmente.`);
+                }
+                return false;
+            }
+
+            if (data.configuracion && typeof data.configuracion === "object") {
+                Object.keys(PARAMETROS).forEach(key => {
+                    let rawVal = data.configuracion[key];
+                    if ((rawVal === undefined || rawVal === null) && key === "linea1_left") {
+                        rawVal = data.configuracion.linea2_left ?? data.configuracion.linea3_left;
+                    }
+                    if ((rawVal === undefined || rawVal === null) && key === "linea22_left") {
+                        rawVal = data.configuracion.linea4_left;
+                    }
+                    if (rawVal !== undefined && rawVal !== null) {
+                        const num = convertirSiEraPx(key, rawVal);
+                        if (num !== null) {
+                            setearValorParametro(key, num);
+                        }
+                    }
+                });
+
+                if (data.configuracion.tamano_letra_pt !== undefined && data.configuracion.tamano_letra_pt !== null) {
+                    setearTamanoLetra(data.configuracion.tamano_letra_pt, true);
+                }
+
+                if (data.configuracion.tamano_firma_pt !== undefined && data.configuracion.tamano_firma_pt !== null) {
+                    setearTamanoFirma(data.configuracion.tamano_firma_pt, true);
+                }
+
+                if (data.configuracion.tamano_sello_pt !== undefined && data.configuracion.tamano_sello_pt !== null) {
+                    setearTamanoSello(data.configuracion.tamano_sello_pt, true);
+                }
+
+                sincronizarSliders();
+            }
+
+            if (data.rotacion) {
+                document.getElementById("selectRotacion").value = data.rotacion;
+                aplicarRotacion(data.rotacion);
+                guardarStorage("rotacion", data.rotacion);
+            }
+
+            actualizarEstadoGuardado(false);
+            verificarDesbordeEnPantalla();
+            if (mostrarAviso) {
+                alert(`✅ Se cargó lo último grabado (Oblea ${obtenerNombreLegibleTipo(tipoObleaActual)}).`);
+            }
+            return true;
+        } catch (err) {
+            console.error("Error cargando config_oblea desde BD:", err);
+            cargarCalibracionGuardada();
+            actualizarEstadoGuardado(false);
+            verificarDesbordeEnPantalla();
+            if (mostrarAviso) {
+                alert("⚠️ No se pudo consultar la nube; se cargó lo grabado localmente.");
+            }
+            return false;
+        } finally {
+            if (btn && mostrarAviso) {
+                btn.disabled = false;
+                btn.textContent = "📂 Cargar";
+            }
+        }
+    }
+
+    async function cargarUltimoGrabado(mostrarAviso = false) {
+        return await cargarConfiguracionDesdeBD(mostrarAviso);
+    }
+
+    async function guardarConfiguracionEnBD() {
+        const btn = document.getElementById("btnGuardarBD");
+        const payload = recolectarConfiguracionActual();
+
+        Object.keys(PARAMETROS).forEach(key => {
+            setearValorParametro(key, payload.configuracion[key]);
+        });
+        setearTamanoLetra(payload.configuracion.tamano_letra_pt, true);
+        setearTamanoFirma(payload.configuracion.tamano_firma_pt, true);
+        setearTamanoSello(payload.configuracion.tamano_sello_pt, true);
+        guardarStorage("rotacion", payload.rotacion);
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "⏳ Grabando...";
+        }
+
+        try {
+            const { error } = await _supabase
+                .from("config_oblea")
+                .upsert(
+                    {
+                        tipo_oblea: tipoObleaActual,
+                        configuracion: payload.configuracion,
+                        rotacion: payload.rotacion,
+                        updated_at: new Date().toISOString()
+                    },
+                    { onConflict: "tipo_oblea" }
+                );
+
+            if (error) {
+                console.error("Error grabando config_oblea en BD:", error);
+                alert("⚠️ No se pudo grabar en la nube, pero quedó guardado en este navegador.");
+                return;
+            }
+
+            actualizarEstadoGuardado(false);
+            alert(`✅ Grabado correctamente (Oblea ${obtenerNombreLegibleTipo(tipoObleaActual)}).`);
+        } catch (err) {
+            console.error("Error inesperado al grabar configuración:", err);
+            alert("⚠️ Ocurrió un error al grabar.");
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = "💾 Grabar";
+            }
+        }
+    }
+
+    async function cambiarTipoObleaManual(nuevoTipo) {
+        tipoObleaActual = normalizarTipoOblea(nuevoTipo);
+        actualizarUIPorTipoOblea();
+        cargarCalibracionGuardada();
+        await cargarUltimoGrabado(false);
+        verificarDesbordeEnPantalla();
+    }
+
+    function verificarDesbordeEnPantalla() {
+        const marco = document.getElementById("marcoHoja");
+        const oblea = document.getElementById("obleaCard");
+        const estado = document.getElementById("estadoMargen");
+        const linea1 = document.getElementById("linea1");
+        const linea2 = document.getElementById("linea2");
+        const linea22 = document.getElementById("linea22");
+        const linea3 = document.getElementById("linea3");
+        const linea4 = document.getElementById("linea4");
+        const linea5 = document.getElementById("linea5");
+        const linea6 = document.getElementById("linea6");
+        const linea7 = document.getElementById("linea7");
+        const bloqueSello = document.getElementById("bloqueSello");
+        const bloqueFirma = document.getElementById("bloqueFirma");
+        if (!marco || !oblea || !estado) return;
+
+        const rotacion = document.getElementById("selectRotacion").value || "90deg";
+        const rectMarco = marco.getBoundingClientRect();
+        const rectOblea = oblea.getBoundingClientRect();
+
+        const ladosFuera = [];
+        const tol = 1;
+
+        if (rectOblea.left < rectMarco.left - tol) ladosFuera.push("izquierda");
+        if (rectOblea.right > rectMarco.right + tol) ladosFuera.push("derecha");
+        if (rectOblea.top < rectMarco.top - tol) ladosFuera.push("arriba");
+        if (rectOblea.bottom > rectMarco.bottom + tol) ladosFuera.push("abajo");
+
+        const elementosAVerificar = tipoObleaActual === "vehicular"
+            ? [linea1, linea2, linea22, linea3, linea4, linea5, linea6, linea7, bloqueSello, bloqueFirma]
+            : [linea1, linea2, linea22, linea3, linea4, linea7, bloqueSello, bloqueFirma];
+
+        let elementoFuera = false;
+        elementosAVerificar.forEach(el => {
+            if (!el) return;
+            const rectEl = el.getBoundingClientRect();
+            const sale = (
+                rectEl.left < rectMarco.left - tol ||
+                rectEl.right > rectMarco.right + tol ||
+                rectEl.top < rectMarco.top - tol ||
+                rectEl.bottom > rectMarco.bottom + tol
+            );
+            el.classList.toggle("elemento-desbordado", sale);
+            if (sale) elementoFuera = true;
+        });
+
+        const hayDesborde = ladosFuera.length > 0 || elementoFuera;
+
+        marco.classList.toggle("desborda", hayDesborde);
+        oblea.classList.toggle("fuera-margen", hayDesborde);
+        estado.classList.toggle("fuera", hayDesborde);
+
+        if (hayDesborde) {
+            const detalle = ladosFuera.length > 0 ? ladosFuera.join(", ") : "renglón/bloque interno";
+            estado.innerHTML = `⚠️ Se sale de 16,6 × 9,5 cm por: <strong>${detalle}</strong> (${rotacion}).`;
+        } else {
+            estado.innerHTML = `✅ Dentro de márgenes (16,6 × 9,5 cm · ${rotacion}).`;
+        }
+    }
+
+    function aplicarRotacion(rotacion) {
+        const permitidas = ["90deg", "0deg", "-90deg", "180deg"];
+        const rot = permitidas.includes(rotacion) ? rotacion : "90deg";
+        const rootStyle = document.documentElement.style;
+
+        rootStyle.setProperty("--print-rotacion", rot);
+        if (rot === "90deg") {
+            rootStyle.setProperty("--print-left", "9.5cm");
+        } else {
+            rootStyle.setProperty("--print-left", "0cm");
+        }
+        verificarDesbordeEnPantalla();
+    }
+
+    function cambiarRotacionImpresion(rotacion) {
+        aplicarRotacion(rotacion);
+        guardarStorage("rotacion", rotacion);
+        actualizarEstadoGuardado(true);
+    }
+
+    function cargarCalibracionGuardada() {
+        Object.keys(PARAMETROS).forEach(key => {
+            const val = obtenerValorParametro(key);
+            setearValorParametro(key, val);
+        });
+        setearTamanoLetra(obtenerTamanoLetra(), false);
+        setearTamanoFirma(obtenerTamanoFirma(), false);
+        setearTamanoSello(obtenerTamanoSello(), false);
+        aplicarSeleccionElemento(elementoSeleccionadoId);
+
+        const rotGuardada = leerStorage("rotacion") || "90deg";
+        document.getElementById("selectRotacion").value = rotGuardada;
+        aplicarRotacion(rotGuardada);
+    }
+
+    function formatearCapacidad(cap) {
+        if (!cap) return "-";
+        const limpio = String(cap).trim();
+        if (!limpio) return "-";
+        return /kg$/i.test(limpio) ? limpio : `${limpio} kg`;
+    }
+
+    window.addEventListener("resize", verificarDesbordeEnPantalla);
+
+    window.addEventListener("load", async function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const idRegistro = urlParams.get('id');
+        const tipoParam = urlParams.get('tipo');
+
+        if (tipoParam) {
+            tipoObleaActual = normalizarTipoOblea(tipoParam);
+        }
+
+        actualizarUIPorTipoOblea();
+        cargarCalibracionGuardada();
+        actualizarEstadoGuardado(false);
+        verificarDesbordeEnPantalla();
+
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        if (!idRegistro) {
+            alert("⚠️ No se especificó el ID del equipo para imprimir.");
+            window.location.href = "gestion.html";
+            return;
+        }
+
+        try {
+            const { data, error } = await _supabase
+                .from('extintores')
+                .select('*')
+                .eq('id', idRegistro)
+                .single();
+
+            if (error || !data) {
+                alert("⚠️ No se encontró el registro en la base de datos.");
+                window.location.href = "gestion.html";
+                return;
+            }
+
+            ubicacionActualEquipo = data.ubicacion || "-";
+
+            if (!tipoParam && data.oblea) {
+                tipoObleaActual = normalizarTipoOblea(data.oblea);
+            }
+
+            actualizarUIPorTipoOblea();
+            cargarCalibracionGuardada();
+            await cargarUltimoGrabado(false);
+
+            const extintorNum = data.extintor_numero || "-";
+            const vtoPhFmt = formatearFechaWeb(data.vto_prueb_hidr);
+            const capacidadFmt = formatearCapacidad(data.capacidad);
+
+            document.getElementById("lblExtintor").textContent = extintorNum;
+            document.getElementById("lblAnoFab").textContent = data.ano_fab || "-";
+            document.getElementById("lblVtoPh").textContent = vtoPhFmt;
+            document.getElementById("lblCapacidad").textContent = capacidadFmt;
+            document.getElementById("lblAgente").textContent = data.agente_extintor || "-";
+
+            document.getElementById("lblExtintorR22").textContent = extintorNum;
+            document.getElementById("lblVtoPhR22").textContent = vtoPhFmt;
+
+            if (data.vto_carga) {
+                let partes = String(data.vto_carga).split("-");
+                if (partes.length === 3) {
+                    const mes = partes[1];
+                    const anio = partes[0].slice(-2);
+                    document.getElementById("lblMesVto").textContent = mes;
+                    document.getElementById("lblAnioVto").textContent = anio;
+                    document.getElementById("lblMesVtoR4").textContent = mes;
+                    document.getElementById("lblAnioVtoR4").textContent = anio;
+                }
+            }
+
+            verificarDesbordeEnPantalla();
+
+        } catch (err) {
+            console.error("Error al cargar datos de oblea:", err);
+            alert("Ocurrió un error al obtener los datos del equipo.");
+        }
+    });
+
+    function formatearFechaWeb(fechaSQL) {
+        if (!fechaSQL) return "-";
+        let partes = String(fechaSQL).split("-");
+        if (partes.length === 3) return `${partes[1]}/${partes[0].slice(-2)}`;
+        return fechaSQL;
+    }
+</script>
+</body>
+</html>
