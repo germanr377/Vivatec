@@ -170,6 +170,11 @@ const Configuracion = (() => {
     let indiceActivo = 0;
     let validandoBlur = false;
 
+    function obtenerCodigo(c) {
+      if (typeof c === "string") return "";
+      return String(c?.codigo_cliente ?? c?.codigo ?? "");
+    }
+
     function obtenerNombre(c) {
       return typeof c === "string" ? c : String(c?.nombre || c?.nombre_cliente || "");
     }
@@ -202,11 +207,17 @@ const Configuracion = (() => {
     function buscarCoincidencias(texto) {
       const consulta = normalizar(texto);
       if (!consulta) return [];
-      const empieza = listaClientes.filter((c) => normalizar(obtenerNombre(c)).startsWith(consulta));
+      const empieza = listaClientes.filter((c) => {
+        const nom = normalizar(obtenerNombre(c));
+        const cod = normalizar(obtenerCodigo(c));
+        return nom.startsWith(consulta) || cod === consulta;
+      });
       const incluye = listaClientes.filter((c) => {
         const nom = normalizar(obtenerNombre(c));
+        const cod = normalizar(obtenerCodigo(c));
         const raz = normalizar(obtenerRazon(c));
-        return !nom.startsWith(consulta) && (nom.includes(consulta) || raz.includes(consulta));
+        const yaEsta = nom.startsWith(consulta) || cod === consulta;
+        return !yaEsta && (nom.includes(consulta) || cod.includes(consulta) || raz.includes(consulta));
       });
       return [...empieza, ...incluye];
     }
@@ -224,8 +235,11 @@ const Configuracion = (() => {
       coincidenciasActuales.slice(0, 15).forEach((cliente, idx) => {
         const li = document.createElement("li");
         li.className = "vivatec-item-predictivo" + (idx === 0 ? " activo" : "");
+        const cod = obtenerCodigo(cliente);
         const razon = obtenerRazon(cliente);
-        li.innerHTML = obtenerNombre(cliente) + (razon ? ` <span class="vivatec-sub-predictivo">(${razon})</span>` : "");
+        const etiquetaCod = cod ? `[${cod}] ` : "";
+        const etiquetaRaz = razon ? ` (${razon})` : "";
+        li.innerHTML = `${etiquetaCod}${obtenerNombre(cliente)}${etiquetaRaz ? `<span class="vivatec-sub-predictivo">${etiquetaRaz}</span>` : ""}`;
         li.addEventListener("mousedown", (e) => {
           e.preventDefault();
           elegir(cliente);
@@ -280,7 +294,12 @@ const Configuracion = (() => {
         const valorNorm = normalizar(input.value);
         if (!valorNorm) return;
 
-        const exacta = listaClientes.find((c) => normalizar(obtenerNombre(c)) === valorNorm);
+        const exacta = listaClientes.find((c) => {
+          const nomNorm = normalizar(obtenerNombre(c));
+          const codNorm = normalizar(obtenerCodigo(c));
+          return nomNorm === valorNorm || (codNorm && codNorm === valorNorm);
+        });
+
         if (exacta) {
           input.value = obtenerNombre(exacta);
           onSeleccionar?.(exacta);
