@@ -109,7 +109,7 @@ document.addEventListener("DOMContentLoaded", function() {
     // Lista de pantallas y acciones del menú
     const items = [
         { href: "gestion.html", icon: "🧯", label: "Gestión / Carga", type: "link" },
-        { href: "extintores_vivatec.html", icon: "🤝", label: "Extintores Vivatec (Préstamos)", type: "link" },
+        { href: "extintores_de_vivatec.html", icon: "🤝", label: "Extintores Vivatec (Préstamos)", type: "link" },
         { href: "consultas.html", icon: "📊", label: "Consultas y Filtros", type: "link" },
         { href: "historial.html", icon: "H", label: "Historial", type: "link", extraClass: "icono-papiro" },
         { href: "importar.html", icon: "📥", label: "Importación Masiva", type: "link" },
