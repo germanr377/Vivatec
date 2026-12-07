@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vivatec - Extintores de Vivatec (Préstamos)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="menu.js"></script>
+    <script src="configuracion.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1350px; margin: auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,.1); }
+        
+        .header-seccion { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2980b9; padding-bottom: 10px; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+        .header-seccion h2 { margin: 0; color: #2c3e50; }
+
+        /* Tarjetas de resumen */
+        .resumen-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+        .card-stat { flex: 1 1 180px; background: #f8fafc; border: 1px solid #d5dce4; border-radius: 6px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+        .card-stat span { font-size: 13px; font-weight: bold; color: #555; }
+        .card-stat strong { font-size: 20px; color: #2c3e50; }
+        .card-stat.prestados { background: #fffde7; border-color: #fbc02d; }
+        .card-stat.prestados strong { color: #9a6700; }
+        .card-stat.disponibles { background: #eafaf1; border-color: #a9dfbf; }
+        .card-stat.disponibles strong { color: #1e8449; }
+
+        /* Barra de filtros y acciones */
+        .filtros-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #eef3f8; border: 1px solid #d5e0eb; padding: 12px 15px; border-radius: 6px; margin-bottom: 18px; }
+        .form-group { display: flex; flex-direction: column; position: relative; min-width: 180px; }
+        .form-group label { font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #34495e; }
+        .form-group input, .form-group select { height: 36px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; background: #fff; box-sizing: border-box; }
+
+        .btn { background: #2980b9; color: white; border: none; padding: 0 15px; height: 36px; font-size: 13px; font-weight: bold; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn:hover { background: #1f618d; }
+        .btn-volver { background: #7f8c8d; }
+        .btn-volver:hover { background: #626567; }
+        .btn-imprimir { background: #27ae60; }
+        .btn-imprimir:hover { background: #219653; }
+        .btn-prestar { background: #f39c12; color: #fff; height: 28px; padding: 0 10px; font-size: 12px; }
+        .btn-prestar:hover { background: #d68910; }
+        .btn-devolver { background: #27ae60; color: #fff; height: 28px; padding: 0 10px; font-size: 12px; }
+        .btn-devolver:hover { background: #1e8449; }
+
+        /* Tabla */
+        .table-container { max-height: 560px; overflow: auto; border: 1px solid #cfd8dc; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { border: 1px solid #cfd8dc; padding: 7px 9px; text-align: center; }
+        th { background-color: #2c3e50; color: white; cursor: pointer; user-select: none; position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+        th:hover { background-color: #34495e; }
+        tr:nth-child(even) { background-color: #f9fbfd; }
+
+        /* Fila con fondo amarillo cuando está prestado */
+        tr.fila-prestada { background-color: #fff59d !important; }
+        tr.fila-prestada:hover { background-color: #fff176 !important; }
+
+        .col-texto { text-align: left; }
+        .badge-estado { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+        .badge-en-taller { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .badge-prestado { background: #ffe082; color: #7f5300; border: 1px solid #ffca28; }
+        .sin-resultados { text-align: center; color: #7f8c8d; font-style: italic; padding: 20px; }
+
+        /* Modal para asignar préstamo */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center; padding: 15px; }
+        .modal-overlay.activo { display: flex; }
+        .modal-card { background: #fff; width: 100%; max-width: 440px; border-radius: 8px; padding: 22px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); }
+        .modal-card h3 { margin-top: 0; color: #2c3e50; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .modal-info { background: #eef6fc; border-left: 4px solid #2980b9; padding: 8px 12px; font-size: 13px; margin-bottom: 15px; border-radius: 4px; color: #1f4e78; }
+        .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+        .resumen-impresion { display: none; margin-bottom: 10px; padding: 8px 12px; border: 1px solid #000; font-size: 12px; font-weight: bold; }
+
+        @media print {
+            @page { size: A4 landscape; margin: 1cm; }
+            body { background: #fff; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .container { max-width: 100%; box-shadow: none; padding: 0; }
+            .filtros-bar, .btn, .col-acciones, nav, header, [id*="menu"], [class*="menu"], .modal-overlay { display: none !important; }
+            .resumen-impresion { display: block !important; }
+            .table-container { max-height: none; overflow: visible; border: none; }
+            th { position: static; background-color: #e9ecef !important; color: #000 !important; }
+            tr.fila-prestada { background-color: #fff59d !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-seccion">
+        <h2>🧯 Extintores de Vivatec (Control de Préstamos)</h2>
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-imprimir" onclick="imprimirListado()">🖨️ Imprimir Listado</button>
+            <button class="btn btn-volver" onclick="window.location.href='gestion.html'">⬅️ Volver a Gestión</button>
+        </div>
+    </div>
+
+    <!-- Tarjetas de estado -->
+    <div class="resumen-cards">
+        <div class="card-stat">
+            <span>Total Flota Vivatec:</span>
+            <strong id="statTotal">0</strong>
+        </div>
+        <div class="card-stat disponibles">
+            <span>En Vivatec (Disponibles):</span>
+            <strong id="statDisponibles">0</strong>
+        </div>
+        <div class="card-stat prestados">
+            <span>Prestados a Clientes:</span>
+            <strong id="statPrestados">0</strong>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filtros-bar">
+        <div class="form-group">
+            <label for="filtroEstado">Estado:</label>
+            <select id="filtroEstado" onchange="aplicarFiltrosLocales()">
+                <option value="todos" selected>Todos</option>
+                <option value="prestados">Solo Prestados (Amarillo)</option>
+                <option value="disponibles">Solo en Vivatec (Disponibles)</option>
+            </select>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 220px;">
+            <label for="filtroUbicacion">Buscar por Cliente (Ubicación) o N° Extintor:</label>
+            <input type="text" id="filtroUbicacion" placeholder="Ej: Bodega..., o N° extintor..." oninput="aplicarFiltrosLocales()" autocomplete="off">
+        </div>
+        <button class="btn" onclick="cargarExtintoresVivatec()">🔄 Actualizar</button>
+        <button class="btn btn-volver" onclick="limpiarFiltros()">🧹 Limpiar</button>
+    </div>
+
+    <div id="resumenImpresion" class="resumen-impresion"></div>
+
+    <!-- Tabla -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th onclick="ordenarTabla('extintor_numero')">N° Extintor ↕</th>
+                    <th onclick="ordenarTabla('estado')">Estado ↕</th>
+                    <th onclick="ordenarTabla('ubicacion')">Ubicación / Cliente Prestado ↕</th>
+                    <th onclick="ordenarTabla('tipo')">Tipo ↕</th>
+                    <th onclick="ordenarTabla('agente_extintor')">Ag. Extin. ↕</th>
+                    <th onclick="ordenarTabla('capacidad')">Capacidad ↕</th>
+                    <th onclick="ordenarTabla('marca')">Marca ↕</th>
+                    <th onclick="ordenarTabla('ano_fab')">Año Fab. ↕</th>
+                    <th onclick="ordenarTabla('vto_prueb_hidr')">Vto. PH ↕</th>
+                    <th onclick="ordenarTabla('vto_carga')">Vto. Carga ↕</th>
+                    <th onclick="ordenarTabla('numero_dps')">DPS ↕</th>
+                    <th class="col-acciones">Acción</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyVivatec">
+                <tr>
+                    <td colspan="12" class="sin-resultados">Cargando extintores de Vivatec...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal para Prestar Extintor -->
+<div id="modalPrestar" class="modal-overlay">
+    <div class="modal-card">
+        <h3>🤝 Prestar Extintor de Vivatec</h3>
+        <div id="infoEquipoModal" class="modal-info"></div>
+        <input type="hidden" id="modalExtintorId">
+        <div class="form-group" style="width: 100%;">
+            <label for="inputClienteDestino">Seleccioná el Cliente donde se presta *:</label>
+            <input type="text" id="inputClienteDestino" placeholder="Escribí nombre o código de cliente..." autocomplete="off">
+        </div>
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-volver" onclick="cerrarModalPrestar()">Cancelar</button>
+            <button type="button" class="btn" id="btnConfirmarPrestamo" onclick="confirmarPrestamo()">💾 Confirmar Préstamo</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const CAMPOS_HISTORIAL = [
+        "cliente",
+        "extintor_numero",
+        "numero_dps",
+        "oblea",
+        "marca",
+        "tipo",
+        "agente_extintor",
+        "capacidad",
+        "ano_fab",
+        "vto_prueb_hidr",
+        "vto_carga",
+        "identificacion_puesto",
+        "ubicacion"
+    ];
+
+    let extintoresVivatec = [];
+    let listaClientesOficiales = [];
+    let clienteVivatecOficial = "VIVATEC";
+    let ordenActual = { columna: "extintor_numero", ascendente: true };
+    let controladorBuscadorModal = null;
+
+    function escaparTexto(valor) {
+        return String(valor ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function formatearFechaWeb(fechaSQL) {
+        if (!fechaSQL) return "-";
+        const partes = String(fechaSQL).split("T")[0].split("-");
+        return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fechaSQL;
+    }
+
+    // Determina si el extintor está prestado mirando el campo ubicacion
+    function estaPrestado(reg) {
+        const ub = Configuracion.normalizar(reg.ubicacion);
+        if (!ub) return false;
+        return ub !== "vivatec";
+    }
+
+    async function registrarEnHistorialRevisiones(extintorId, datosRegistro, accion = null) {
+        if (!extintorId) return;
+        const payloadHistorial = {
+            extintor_id: extintorId,
+            fecha_revision: new Date().toISOString()
+        };
+        if (accion) payloadHistorial.accion = accion;
+
+        CAMPOS_HISTORIAL.forEach(campo => {
+            payloadHistorial[campo] = datosRegistro[campo] ?? null;
+        });
+
+        let { error } = await _supabase
+            .from("historial_revisiones")
+            .insert([payloadHistorial]);
+
+        if (error && accion && /accion/i.test(error.message || "")) {
+            delete payloadHistorial.accion;
+            await _supabase.from("historial_revisiones").insert([payloadHistorial]);
+        }
+    }
+
+    window.addEventListener("load", async () => {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        Configuracion.activarFiltros("#filtroEstado, #filtroUbicacion");
+
+        const inputDestino = document.getElementById("inputClienteDestino");
+        controladorBuscadorModal = Configuracion.configurarBuscadorCliente({
+            input: inputDestino,
+            clientes: [],
+            onSeleccionar: (c) => {
+                inputDestino.value = c.nombre;
+            },
+            onRechazarNoRegistrado: () => {}
+        });
+
+        await cargarClientes();
+        await cargarExtintoresVivatec();
+    });
+
+    async function cargarClientes() {
+        const { data, error } = await _supabase
+            .from("clientes")
+            .select("codigo_cliente, nombre_cliente, razon_social")
+            .order("nombre_cliente", { ascending: true });
+
+        if (error || !Array.isArray(data)) return;
+
+        listaClientesOficiales = data
+            .filter(c => c.nombre_cliente)
+            .map(c => ({
+                codigo: c.codigo_cliente ? String(c.codigo_cliente).trim() : "",
+                nombre: c.nombre_cliente.trim(),
+                razon: c.razon_social ? c.razon_social.trim() : ""
+            }));
+
+        // Detectar el nombre exacto con el que se dio de alta el cliente VIVATEC
+        const cliViv = listaClientesOficiales.find(c => Configuracion.normalizar(c.nombre) === "vivatec");
+        if (cliViv) {
+            clienteVivatecOficial = cliViv.nombre;
+        }
+
+        // En el modal excluimos al propio cliente VIVATEC para prestar a terceros
+        const clientesDestino = listaClientesOficiales.filter(
+            c => Configuracion.normalizar(c.nombre) !== "vivatec"
+        );
+        controladorBuscadorModal?.actualizarClientes(clientesDestino);
+    }
+
+    async function cargarExtintoresVivatec() {
+        const tbody = document.getElementById("tbodyVivatec");
+        tbody.innerHTML = `<tr><td colspan="12" class="sin-resultados">Cargando extintores de Vivatec...</td></tr>`;
+
+        const { data, error } = await _supabase
+            .from("extintores")
+            .select("*")
+            .ilike("cliente", "vivatec")
+            .limit(5000);
+
+        if (error) {
+            console.error("Error al consultar extintores de Vivatec:", error);
+            tbody.innerHTML = `<tr><td colspan="12" class="sin-resultados">⚠️ Error al consultar la base de datos.</td></tr>`;
+            return;
+        }
+
+        extintoresVivatec = data || [];
+        actualizarContadores();
+        aplicarFiltrosLocales();
+    }
+
+    function actualizarContadores() {
+        const total = extintoresVivatec.length;
+        const prestados = extintoresVivatec.filter(estaPrestado).length;
+        const disponibles = total - prestados;
+
+        document.getElementById("statTotal").textContent = total;
+        document.getElementById("statDisponibles").textContent = disponibles;
+        document.getElementById("statPrestados").textContent = prestados;
+    }
+
+    function aplicarFiltrosLocales() {
+        const filtroEstado = document.getElementById("filtroEstado").value;
+        const textoBusqueda = Configuracion.normalizar(document.getElementById("filtroUbicacion").value);
+
+        let filtrados = extintoresVivatec.filter(reg => {
+            const prestado = estaPrestado(reg);
+            if (filtroEstado === "prestados" && !prestado) return false;
+            if (filtroEstado === "disponibles" && prestado) return false;
+
+            if (textoBusqueda) {
+                const ubNorm = Configuracion.normalizar(reg.ubicacion || "vivatec");
+                const extNorm = Configuracion.normalizar(reg.extintor_numero);
+                const dpsNorm = Configuracion.normalizar(reg.numero_dps);
+                if (!ubNorm.includes(textoBusqueda) && !extNorm.includes(textoBusqueda) && !dpsNorm.includes(textoBusqueda)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        ordenarLista(filtrados);
+        renderizarTabla(filtrados);
+    }
+
+    function ordenarLista(lista) {
+        const { columna, ascendente } = ordenActual;
+        lista.sort((a, b) => {
+            let valA, valB;
+
+            if (columna === "estado") {
+                valA = estaPrestado(a) ? 1 : 0;
+                valB = estaPrestado(b) ? 1 : 0;
+                return ascendente ? valA - valB : valB - valA;
+            }
+
+            if (columna === "ubicacion") {
+                valA = Configuracion.normalizar(a.ubicacion || "vivatec");
+                valB = Configuracion.normalizar(b.ubicacion || "vivatec");
+            } else {
+                valA = a[columna] !== null && a[columna] !== undefined ? String(a[columna]).toLowerCase() : "";
+                valB = b[columna] !== null && b[columna] !== undefined ? String(b[columna]).toLowerCase() : "";
+            }
+
+            const numA = parseFloat(valA);
+            const numB = parseFloat(valB);
+            if (!isNaN(numA) && !isNaN(numB) && String(numA) === valA && String(numB) === valB) {
+                return ascendente ? numA - numB : numB - numA;
+            }
+
+            if (valA < valB) return ascendente ? -1 : 1;
+            if (valA > valB) return ascendente ? 1 : -1;
+            return 0;
+        });
+    }
+
+    function ordenarTabla(columna) {
+        if (ordenActual.columna === columna) {
+            ordenActual.ascendente = !ordenActual.ascendente;
+        } else {
+            ordenActual.columna = columna;
+            ordenActual.ascendente = true;
+        }
+        aplicarFiltrosLocales();
+    }
+
+    function renderizarTabla(lista) {
+        const tbody = document.getElementById("tbodyVivatec");
+        tbody.innerHTML = "";
+
+        if (lista.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="12" class="sin-resultados">No se encontraron extintores de Vivatec con los filtros seleccionados.</td></tr>`;
+            return;
+        }
+
+        lista.forEach(reg => {
+            const prestado = estaPrestado(reg);
+            const ubicacionMostrar = (reg.ubicacion && reg.ubicacion.trim() !== "")
+                ? reg.ubicacion.trim()
+                : clienteVivatecOficial;
+
+            const tr = document.createElement("tr");
+            if (prestado) {
+                tr.className = "fila-prestada";
+            }
+
+            const badgeHtml = prestado
+                ? `<span class="badge-estado badge-prestado">PRESTADO</span>`
+                : `<span class="badge-estado badge-en-taller">EN VIVATEC</span>`;
+
+            const accionBtn = prestado
+                ? `<button class="btn btn-devolver" onclick="devolverAVivatec(${reg.id})">↩️ Devolver</button>`
+                : `<button class="btn btn-prestar" onclick="abrirModalPrestar(${reg.id})">🤝 Prestar</button>`;
+
+            tr.innerHTML = `
+                <td><strong>${escaparTexto(reg.extintor_numero || "-")}</strong></td>
+                <td>${badgeHtml}</td>
+                <td class="col-texto"><strong>${escaparTexto(ubicacionMostrar)}</strong></td>
+                <td>${escaparTexto(reg.tipo || "-")}</td>
+                <td>${escaparTexto(reg.agente_extintor || "-")}</td>
+                <td>${escaparTexto(reg.capacidad || "-")}</td>
+                <td>${escaparTexto(reg.marca || "-")}</td>
+                <td>${escaparTexto(reg.ano_fab || "-")}</td>
+                <td>${escaparTexto(formatearFechaWeb(reg.vto_prueb_hidr))}</td>
+                <td>${escaparTexto(formatearFechaWeb(reg.vto_carga))}</td>
+                <td>${escaparTexto(reg.numero_dps || "-")}</td>
+                <td class="col-acciones">${accionBtn}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function abrirModalPrestar(id) {
+        const reg = extintoresVivatec.find(item => item.id == id);
+        if (!reg) return;
+
+        document.getElementById("modalExtintorId").value = reg.id;
+        document.getElementById("infoEquipoModal").innerHTML =
+            `<strong>Extintor N°:</strong> ${escaparTexto(reg.extintor_numero || "-")} &nbsp;|&nbsp; ` +
+            `<strong>Tipo:</strong> ${escaparTexto(reg.tipo || "-")} ${escaparTexto(reg.capacidad || "")}`;
+
+        const inputDestino = document.getElementById("inputClienteDestino");
+        inputDestino.value = "";
+        document.getElementById("modalPrestar").classList.add("activo");
+        setTimeout(() => inputDestino.focus(), 50);
+    }
+
+    function cerrarModalPrestar() {
+        controladorBuscadorModal?.cerrar();
+        document.getElementById("modalPrestar").classList.remove("activo");
+    }
+
+    async function confirmarPrestamo() {
+        const id = document.getElementById("modalExtintorId").value;
+        const textoIngresado = document.getElementById("inputClienteDestino").value.trim();
+
+        if (!textoIngresado) {
+            alert("⚠️ Seleccioná o escribí el cliente al que se le presta el extintor.");
+            document.getElementById("inputClienteDestino").focus();
+            return;
+        }
+
+        // Validar que el cliente exista en la base de clientes (por nombre o código)
+        const norm = Configuracion.normalizar(textoIngresado);
+        const clienteEncontrado = listaClientesOficiales.find(c =>
+            Configuracion.normalizar(c.nombre) === norm ||
+            (c.codigo && Configuracion.normalizar(c.codigo) === norm)
+        );
+
+        if (!clienteEncontrado) {
+            alert(`⚠️ El cliente "${textoIngresado}" no figura en el directorio de clientes. Elegí uno de la lista.`);
+            document.getElementById("inputClienteDestino").focus();
+            return;
+        }
+
+        if (Configuracion.normalizar(clienteEncontrado.nombre) === "vivatec") {
+            alert("⚠️ Para marcarlo como disponible en taller usá la opción 'Devolver'.");
+            return;
+        }
+
+        const btn = document.getElementById("btnConfirmarPrestamo");
+        btn.disabled = true;
+        btn.textContent = "⏳ Guardando...";
+
+        try {
+            const { data: actualizado, error } = await _supabase
+                .from("extintores")
+                .update({ ubicacion: clienteEncontrado.nombre })
+                .eq("id", id)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            if (actualizado) {
+                await registrarEnHistorialRevisiones(actualizado.id, actualizado, null);
+            }
+
+            cerrarModalPrestar();
+            await cargarExtintoresVivatec();
+        } catch (err) {
+            console.error("Error al registrar préstamo:", err);
+            alert("⚠️ Error al asignar el préstamo en la base de datos.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "💾 Confirmar Préstamo";
+        }
+    }
+
+    async function devolverAVivatec(id) {
+        const reg = extintoresVivatec.find(item => item.id == id);
+        if (!reg) return;
+
+        const confirmar = confirm(
+            `¿Confirmás que el extintor N° ${reg.extintor_numero} fue devuelto por "${reg.ubicacion}" y vuelve a VIVATEC?`
+        );
+        if (!confirmar) return;
+
+        try {
+            const { data: actualizado, error } = await _supabase
+                .from("extintores")
+                .update({ ubicacion: clienteVivatecOficial })
+                .eq("id", id)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            if (actualizado) {
+                await registrarEnHistorialRevisiones(actualizado.id, actualizado, null);
+            }
+
+            await cargarExtintoresVivatec();
+        } catch (err) {
+            console.error("Error al devolver extintor:", err);
+            alert("⚠️ Error al actualizar la devolución en la base de datos.");
+        }
+    }
+
+    function limpiarFiltros() {
+        document.getElementById("filtroEstado").value = "todos";
+        document.getElementById("filtroUbicacion").value = "";
+        Configuracion.aplicarEstiloFiltro(document.getElementById("filtroEstado"));
+        Configuracion.aplicarEstiloFiltro(document.getElementById("filtroUbicacion"));
+        aplicarFiltrosLocales();
+    }
+
+    function imprimirListado() {
+        const estadoTexto = document.getElementById("filtroEstado").selectedOptions[0].text;
+        const filtroTexto = document.getElementById("filtroUbicacion").value.trim() || "Todos";
+        const ahora = new Date();
+        const fechaStr = `${String(ahora.getDate()).padStart(2, "0")}/${String(ahora.getMonth() + 1).padStart(2, "0")}/${ahora.getFullYear()}`;
+
+        document.getElementById("resumenImpresion").textContent =
+            `Listado Extintores de Vivatec | Fecha: ${fechaStr} | Estado: ${estadoTexto} | Filtro: ${filtroTexto}`;
+        window.print();
+    }
+</script>
+
+</body>
+</html>
