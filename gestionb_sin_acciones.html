@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vivatec - Gestión de Extintores (Grilla)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="menu.js"></script>
+    <script src="configuracion.js"></script>
+    
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1260px; margin: auto; background: #fff; padding: 18px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,.1); }
+        
+        .header-seccion { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2980b9; padding-bottom: 10px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+        .header-seccion h2 { margin: 0; color: #2c3e50; }
+        .header-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* Barra de filtros */
+        .filtros-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; background: #eef3f8; border: 1px solid #d5e0eb; padding: 12px 14px; border-radius: 6px; margin-bottom: 12px; }
+        .form-group { display: flex; flex-direction: column; position: relative; }
+        .form-group label { font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #34495e; }
+        .form-group input, .form-group select { height: 36px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13.5px; background: #fff; box-sizing: border-box; }
+
+        /* Predictivo en filtros */
+        .sugerencias-lista {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid #bbb;
+            border-top: none;
+            border-radius: 0 0 4px 4px;
+            max-height: 210px;
+            overflow-y: auto;
+            z-index: 1500;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            display: none;
+        }
+        .sugerencia-item {
+            padding: 8px 10px;
+            cursor: pointer;
+            font-size: 13px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .sugerencia-item:last-child { border-bottom: none; }
+        .sugerencia-item:hover, .sugerencia-item.activa {
+            background: #e8f4fd;
+            color: #1f618d;
+            font-weight: bold;
+        }
+        .sugerencia-sub { font-size: 11.5px; color: #666; font-weight: normal; }
+
+        /* Barra de estado / cambios sin grabar y acciones en lote */
+        .barra-operativa {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #f8fafc;
+            border: 1px solid #d5dce4;
+            padding: 9px 14px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+        .barra-operativa.con-pendientes {
+            background: #fdebd0;
+            border-color: #e67e22;
+        }
+        .estado-info { font-size: 13px; color: #2c3e50; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .badge-pendientes {
+            display: none;
+            background: #e67e22;
+            color: #fff;
+            padding: 3px 9px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-pendientes.activo { display: inline-block; }
+        .acciones-grupo { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* Botones */
+        .btn { background: #2980b9; color: white; border: none; padding: 0 13px; height: 35px; font-size: 13px; font-weight: bold; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+        .btn:hover { background: #1f618d; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-nuevo { background: #27ae60; }
+        .btn-nuevo:hover { background: #219653; }
+        .btn-grabar { background: #e67e22; }
+        .btn-grabar:hover { background: #ca6f1e; }
+        .btn-recarga { background: #f1c40f; color: #2c3e50; }
+        .btn-recarga:hover:not(:disabled) { background: #d4ac0d; }
+        .btn-reemp { background: #8e44ad; }
+        .btn-reemp:hover:not(:disabled) { background: #732d91; }
+        .btn-imp { background: #16a085; }
+        .btn-imp:hover:not(:disabled) { background: #138d75; }
+        .btn-del { background: #c0392b; }
+        .btn-del:hover:not(:disabled) { background: #962d22; }
+        .btn-gris { background: #7f8c8d; }
+        .btn-gris:hover:not(:disabled) { background: #626567; }
+
+        /* Tabla compacta de 1 renglón por equipo */
+        .table-container { max-height: 640px; overflow: auto; border: 1px solid #90a4ae; border-radius: 4px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+        thead th {
+            background-color: #2c3e50;
+            color: white;
+            padding: 5px 4px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 8;
+            cursor: pointer;
+            user-select: none;
+            white-space: normal;
+            line-height: 1.15;
+            border-right: 1px solid #34495e;
+            border-bottom: 1px solid #34495e;
+            font-size: 11.5px;
+        }
+        thead th:hover { background-color: #3d566e; }
+
+        /* Columnas fijas izquierda */
+        .sticky-col-check { position: sticky; left: 0; z-index: 6; }
+        .sticky-col-ext { position: sticky; left: 28px; z-index: 6; box-shadow: 2px 0 4px rgba(0,0,0,0.06); }
+        thead th.sticky-col-check,
+        thead th.sticky-col-ext { z-index: 12; }
+
+        td {
+            border-right: 1px solid #d5dce4;
+            border-bottom: 1px solid #d5dce4;
+            padding: 0;
+            vertical-align: middle;
+            background: #fff;
+            height: 32px;
+        }
+
+        tbody tr:nth-child(even) td { background-color: #f6f9fc; }
+        tbody tr:nth-child(odd) td { background-color: #ffffff; }
+        tbody tr:hover td { background-color: #eef6fc; }
+        tbody tr.fila-nueva td { background-color: #eafaf1 !important; }
+        tbody tr.fila-recarga td { background-color: #fffde7 !important; }
+
+        /* Celdas editables */
+        td.celda-check { width: 28px; min-width: 28px; text-align: center; padding: 0 2px; }
+        td.celda-check input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; margin: 0; }
+
+        .celda-input, .celda-select {
+            width: 100%;
+            height: 32px;
+            border: none;
+            background: transparent;
+            padding: 2px 3px;
+            font-size: 12px;
+            font-family: inherit;
+            color: #1e293b;
+            box-sizing: border-box;
+            text-align: center;
+            outline: none;
+        }
+        .celda-select { padding: 2px 1px; }
+        .celda-input.izq { text-align: left; padding-left: 6px; }
+        .celda-input.ext-destacado {
+            font-weight: bold;
+            color: #1f4e78;
+        }
+        .celda-input:focus, .celda-select:focus {
+            background: #e8f4fd !important;
+            box-shadow: inset 0 0 0 2px #2980b9;
+        }
+        .celda-input:disabled {
+            color: #1f4e78;
+            font-weight: bold;
+            cursor: default;
+        }
+
+        /* Fondo naranja cuando la celda tiene cambios sin grabar */
+        td.celda-modificada,
+        td.celda-modificada .celda-input,
+        td.celda-modificada .celda-select {
+            background-color: #f8c471 !important;
+            color: #512e00 !important;
+            font-weight: bold;
+        }
+        td.celda-modificada .celda-input:focus,
+        td.celda-modificada .celda-select:focus {
+            background-color: #f5b041 !important;
+            box-shadow: inset 0 0 0 2px #d35400;
+        }
+
+        /* Anchos de columnas compactos */
+        .w-check { width: 28px; min-width: 28px; }
+        .w-ext { width: 66px; min-width: 66px; }
+        .w-dps { width: 76px; min-width: 76px; }
+        .w-oblea { width: 78px; min-width: 78px; }
+        .w-vto { width: 56px; min-width: 56px; }
+        .w-marca { width: 102px; min-width: 102px; }
+        .w-tipo { width: 48px; min-width: 48px; }
+        .w-agente { width: 56px; min-width: 56px; }
+        .w-cap { width: 44px; min-width: 44px; }
+        .w-ano { width: 50px; min-width: 50px; }
+        .w-puesto { width: 52px; min-width: 52px; }
+        .w-ubic { min-width: 200px; }
+
+        .sin-resultados { text-align: center; color: #7f8c8d; font-style: italic; padding: 24px !important; }
+
+        /* Modales */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 2500; align-items: center; justify-content: center; padding: 15px; }
+        .modal-overlay.activo { display: flex; }
+        .modal-card { background: #fff; width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; border-radius: 8px; padding: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); }
+        .modal-card h3 { margin-top: 0; color: #2c3e50; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .modal-info { background: #eef6fc; border-left: 4px solid #2980b9; padding: 8px 12px; font-size: 13px; margin-bottom: 14px; border-radius: 4px; color: #1f4e78; }
+        .lista-modal-items { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; padding: 8px; background: #f8fafc; border: 1px solid #dbe4ee; border-radius: 6px; }
+        .item-modal-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 7px 10px; font-size: 13px; }
+        .item-modal-fila input { width: 140px; height: 32px; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+        .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-seccion">
+        <h2>🧯 Gestión de Extintores (Grilla)</h2>
+        <div class="header-acciones">
+            <button type="button" class="btn btn-nuevo" onclick="agregarFilaNueva()">➕ Nuevo Extintor</button>
+            <button type="button" class="btn btn-grabar" id="btnGrabarTodo" onclick="grabarTodosLosCambios()">💾 Grabar Cambios (<span id="contCambiosBtn">0</span>)</button>
+        </div>
+    </div>
+
+    <!-- Barra de Filtros -->
+    <div class="filtros-bar">
+        <div class="form-group" style="width: 14ch;">
+            <label for="filtroCodCliente">Cod. Cliente:</label>
+            <input type="text" id="filtroCodCliente" autocomplete="off">
+            <div id="sugFiltroCodCliente" class="sugerencias-lista"></div>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 220px;">
+            <label for="filtroCliente">Cliente:</label>
+            <input type="text" id="filtroCliente" autocomplete="off">
+        </div>
+        <div class="form-group" style="width: 15ch;">
+            <label for="filtroExtintor">N° Extintor:</label>
+            <input type="text" id="filtroExtintor" autocomplete="off">
+        </div>
+        <div class="form-group" style="width: 15ch;">
+            <label for="filtroDps">N° DPS:</label>
+            <input type="text" id="filtroDps" autocomplete="off">
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 170px;">
+            <label for="filtroUbicacion">Ubicación / Dominio:</label>
+            <input type="text" id="filtroUbicacion" autocomplete="off">
+        </div>
+        <button type="button" class="btn" onclick="buscarListado()">🔍 Buscar</button>
+        <button type="button" class="btn btn-gris" onclick="limpiarFiltrosYTabla()">🧹 Limpiar</button>
+    </div>
+
+    <!-- Barra operativa y acciones en lote -->
+    <div id="barraOperativa" class="barra-operativa">
+        <div class="estado-info">
+            <span id="resumenListado">Ingresá un Cliente, N° Extintor o N° DPS y presioná Buscar.</span>
+            <span id="badgePendientes" class="badge-pendientes">0 celda(s) sin grabar</span>
+        </div>
+        <div class="acciones-grupo">
+            <button type="button" class="btn btn-recarga" id="btnRecargaLote" onclick="abrirModalRecargaLote()" disabled>⚡ Recarga (<span id="contSeleccionados">0</span>)</button>
+            <button type="button" class="btn btn-reemp" id="btnReemplazarSel" onclick="abrirModalReemplazoSeleccionado()" title="Seleccioná 1 extintor para reemplazar" disabled>🔄 Reemplazar</button>
+            <button type="button" class="btn btn-imp" id="btnImprimirSel" onclick="imprimirObleaSeleccionada()" title="Seleccioná 1 extintor para imprimir oblea" disabled>🖨️ Imprimir Oblea</button>
+            <button type="button" class="btn btn-del" id="btnEliminarLote" onclick="eliminarSeleccionados()" disabled>🗑️ Eliminar (<span id="contSelEliminar">0</span>)</button>
+            <button type="button" class="btn btn-gris" id="btnDescartarCambios" onclick="descartarCambiosNoGuardados()" disabled>↩️ Descartar Cambios</button>
+        </div>
+    </div>
+
+    <!-- Datalists para autocompletar rápido en celdas -->
+    <datalist id="datalistMarcas"></datalist>
+    <datalist id="datalistTipos">
+        <option value="ABC">
+        <option value="BC">
+        <option value="A">
+        <option value="AB">
+        <option value="K">
+    </datalist>
+
+    <!-- Tabla Editable de 1 renglón por equipo -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th class="w-check sticky-col-check"><input type="checkbox" id="checkTodos" onclick="toggleSeleccionarTodos(this)" title="Seleccionar todos"></th>
+                    <th class="w-ext sticky-col-ext" onclick="ordenarTabla('extintor_numero')">N°<br>Ext. ↕</th>
+                    <th class="w-dps" onclick="ordenarTabla('numero_dps')">N°<br>DPS ↕</th>
+                    <th class="w-oblea" onclick="ordenarTabla('oblea')">Oblea ↕</th>
+                    <th class="w-vto" onclick="ordenarTabla('vto_carga')">Vto.<br>Carga ↕</th>
+                    <th class="w-vto" onclick="ordenarTabla('vto_prueb_hidr')">Vto.<br>PH ↕</th>
+                    <th class="w-marca" onclick="ordenarTabla('marca')">Marca ↕</th>
+                    <th class="w-tipo" onclick="ordenarTabla('tipo')">Tipo ↕</th>
+                    <th class="w-agente" onclick="ordenarTabla('agente_extintor')">Agente ↕</th>
+                    <th class="w-cap" onclick="ordenarTabla('capacidad')">Cap. ↕</th>
+                    <th class="w-ano" onclick="ordenarTabla('ano_fab')">Año<br>Fab. ↕</th>
+                    <th class="w-puesto" onclick="ordenarTabla('identificacion_puesto')">N°<br>Puesto ↕</th>
+                    <th class="w-ubic" onclick="ordenarTabla('ubicacion')">Ubicación / Dominio ↕</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyGestion">
+                <tr>
+                    <td colspan="13" class="sin-resultados">Seleccioná un cliente o buscá por N° de Extintor / DPS para cargar el listado.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal de Recarga (Individual o Múltiple) -->
+<div id="modalRecarga" class="modal-overlay">
+    <div class="modal-card">
+        <h3>⚡ Aplicar Recarga</h3>
+        <div id="infoRecargaModal" class="modal-info"></div>
+        <div id="contenedorItemsRecarga" class="lista-modal-items"></div>
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-gris" onclick="cerrarModalRecarga()">Cancelar</button>
+            <button type="button" class="btn btn-nuevo" id="btnConfirmarRecarga" onclick="confirmarRecargaModal()">💾 Aplicar y Grabar Recarga</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Reemplazo de Extintor -->
+<div id="modalReemplazo" class="modal-overlay">
+    <div class="modal-card">
+        <h3>🔄 Reemplazar Extintor</h3>
+        <div id="infoReemplazoModal" class="modal-info"></div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            <div>
+                <label style="font-size:12.5px; font-weight:bold; display:block; margin-bottom:4px;">Nuevo N° Extintor *:</label>
+                <input type="text" id="reempNuevoExtintor" style="width:100%; height:36px; padding:6px 10px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;">
+            </div>
+            <div>
+                <label style="font-size:12.5px; font-weight:bold; display:block; margin-bottom:4px;">Nuevo N° DPS (opcional):</label>
+                <input type="text" id="reempNuevoDps" style="width:100%; height:36px; padding:6px 10px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;">
+            </div>
+            <div>
+                <label style="font-size:12.5px; font-weight:bold; display:block; margin-bottom:4px;">Año Fabricación (opcional):</label>
+                <input type="number" id="reempAnoFab" style="width:100%; height:36px; padding:6px 10px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;">
+            </div>
+        </div>
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-gris" onclick="cerrarModalReemplazo()">Cancelar</button>
+            <button type="button" class="btn btn-nuevo" id="btnConfirmarReemplazo" onclick="confirmarReemplazoModal()">💾 Confirmar Reemplazo</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://cpgdqzrvtensoruahgxn.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o529qydnYQpc1UBoqttXpQ_hfdLAWb9";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const CAMPOS_HISTORIAL = [
+        "cliente",
+        "extintor_numero",
+        "numero_dps",
+        "oblea",
+        "marca",
+        "tipo",
+        "agente_extintor",
+        "capacidad",
+        "ano_fab",
+        "vto_prueb_hidr",
+        "vto_carga",
+        "identificacion_puesto",
+        "ubicacion"
+    ];
+
+    let listaClientesOficiales = [];
+    let listaMarcasExistentes = [];
+    let filasTabla = [];
+    let ordenActual = { columna: "extintor_numero", ascendente: true };
+    let contadorFilasNuevas = 0;
+    let controladorFiltroCliente = null;
+    let filasParaRecargaModal = [];
+    let filaParaReemplazoModal = null;
+
+    function escaparTexto(valor) {
+        return String(valor ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function normalizarOblea(valor) {
+        const t = Configuracion.normalizar(valor);
+        if (!t) return "";
+        if (t.startsWith("vehicular")) return "vehicular";
+        if (t === "general" || t.includes("gral")) return "general";
+        return "";
+    }
+
+    function normalizarCapacidad(valor) {
+        if (valor === null || valor === undefined) return "";
+        const limpio = String(valor).trim().replace(",", ".");
+        if (!limpio) return "";
+        return /^\d+(\.\d+)?$/.test(limpio) ? String(parseFloat(limpio)) : limpio;
+    }
+
+    function formatearFechaWeb(fechaSQL) {
+        if (!fechaSQL) return "";
+        const limpio = String(fechaSQL).split("T")[0];
+        const partes = limpio.split("-");
+        return partes.length === 3 ? `${partes[1]}/${partes[0].slice(-2)}` : limpio;
+    }
+
+    function formatearFechaSQL(fechaWeb) {
+        if (!fechaWeb) return null;
+        const partes = String(fechaWeb).trim().split("/");
+        if (partes.length === 2) {
+            const mes = partes[0].trim().padStart(2, "0");
+            const anioCorto = partes[1].trim();
+            if (anioCorto.length === 2 && !isNaN(mes) && !isNaN(anioCorto)) {
+                const anioCompleto = 2000 + parseInt(anioCorto, 10);
+                const ultimoDia = new Date(anioCompleto, parseInt(mes, 10), 0).getDate();
+                return `${anioCompleto}-${mes}-${String(ultimoDia).padStart(2, "0")}`;
+            }
+        }
+        return null;
+    }
+
+    function obtenerUltimoDiaDeFecha(valor) {
+        if (!valor) return null;
+        const limpio = String(valor).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(limpio)) {
+            const [a, m] = limpio.split("-");
+            return new Date(parseInt(a, 10), parseInt(m, 10), 0);
+        }
+        const match = limpio.match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+        return match ? new Date(2000 + parseInt(match[2], 10), parseInt(match[1], 10), 0) : null;
+    }
+
+    function formatearMesAnioDesdeDate(fecha) {
+        const ultimoDiaMes = new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0);
+        const mesStr = String(ultimoDiaMes.getMonth() + 1).padStart(2, "0");
+        const anioCortoStr = String(ultimoDiaMes.getFullYear()).slice(-2);
+        return `${mesStr}/${anioCortoStr}`;
+    }
+
+    function extraerCodigoCliente(row) {
+        const raw = row?.codigo_cliente ?? row?.codigo ?? row?.cod_cliente ?? row?.id ?? "";
+        return raw !== null && raw !== undefined ? String(raw).trim() : "";
+    }
+
+    function buscarClientePorCodigo(codigoTexto) {
+        const limpio = Configuracion.normalizar(codigoTexto);
+        if (!limpio) return null;
+        return listaClientesOficiales.find(c => c.codigo && Configuracion.normalizar(c.codigo) === limpio) || null;
+    }
+
+    function buscarClientePorNombre(nombreTexto) {
+        const limpio = Configuracion.normalizar(nombreTexto);
+        if (!limpio) return null;
+        return listaClientesOficiales.find(c => Configuracion.normalizar(c.nombre) === limpio) || null;
+    }
+
+    function mapearRegistroParaTabla(reg) {
+        const base = {
+            extintor_numero: reg.extintor_numero ? String(reg.extintor_numero).trim() : "",
+            numero_dps: reg.numero_dps ? String(reg.numero_dps).trim() : "",
+            oblea: normalizarOblea(reg.oblea),
+            marca: reg.marca ? String(reg.marca).trim().toUpperCase() : "",
+            tipo: reg.tipo ? String(reg.tipo).trim().toUpperCase() : "",
+            agente_extintor: reg.agente_extintor ? String(reg.agente_extintor).trim().toUpperCase() : "",
+            capacidad: normalizarCapacidad(reg.capacidad),
+            ano_fab: reg.ano_fab !== null && reg.ano_fab !== undefined ? String(reg.ano_fab) : "",
+            vto_prueb_hidr: formatearFechaWeb(reg.vto_prueb_hidr),
+            vto_carga: formatearFechaWeb(reg.vto_carga),
+            identificacion_puesto: reg.identificacion_puesto !== null && reg.identificacion_puesto !== undefined ? String(reg.identificacion_puesto) : "",
+            ubicacion: reg.ubicacion ? String(reg.ubicacion).trim() : ""
+        };
+        return {
+            rowKey: `db_${reg.id}`,
+            id: reg.id,
+            esNuevo: false,
+            cliente: reg.cliente || "",
+            original: { ...base },
+            actual: { ...base },
+            modificados: new Set(),
+            modoRecarga: false
+        };
+    }
+
+    window.addEventListener("load", async () => {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        Configuracion.activarFiltros("#filtroCodCliente, #filtroCliente, #filtroExtintor, #filtroDps, #filtroUbicacion");
+        inicializarFiltrosPredictivos();
+
+        await Promise.all([
+            cargarClientes(),
+            cargarMarcas()
+        ]);
+    });
+
+    window.addEventListener("beforeunload", (e) => {
+        if (contarCeldasModificadas() > 0) {
+            e.preventDefault();
+            e.returnValue = "";
+        }
+    });
+
+    function inicializarFiltrosPredictivos() {
+        const inputCliente = document.getElementById("filtroCliente");
+        const inputCod = document.getElementById("filtroCodCliente");
+        const listaCod = document.getElementById("sugFiltroCodCliente");
+
+        controladorFiltroCliente = Configuracion.configurarBuscadorCliente({
+            input: inputCliente,
+            clientes: listaClientesOficiales,
+            onSeleccionar: async (c) => {
+                inputCliente.value = c.nombre;
+                inputCod.value = c.codigo || "";
+                Configuracion.aplicarEstiloFiltro(inputCliente);
+                Configuracion.aplicarEstiloFiltro(inputCod);
+                await buscarListado();
+            },
+            onRechazarNoRegistrado: () => {}
+        });
+
+        inputCliente.addEventListener("input", () => {
+            const enc = buscarClientePorNombre(inputCliente.value);
+            inputCod.value = enc ? (enc.codigo || "") : "";
+            Configuracion.aplicarEstiloFiltro(inputCod);
+        });
+
+        let idxCod = 0;
+        let itemsCod = [];
+        const cerrarCod = () => { listaCod.style.display = "none"; itemsCod = []; };
+
+        const mostrarCodigos = (txt) => {
+            const conCod = listaClientesOficiales.filter(c => c.codigo);
+            const f = Configuracion.normalizar(txt);
+            itemsCod = !f
+                ? conCod.slice(0, 15)
+                : conCod.filter(c => Configuracion.normalizar(c.codigo).includes(f) || Configuracion.normalizar(c.nombre).includes(f)).slice(0, 15);
+            idxCod = 0;
+            if (itemsCod.length === 0) { cerrarCod(); return; }
+            listaCod.innerHTML = "";
+            itemsCod.forEach((c, i) => {
+                const div = document.createElement("div");
+                div.className = "sugerencia-item" + (i === 0 ? " activa" : "");
+                div.innerHTML = `<strong>${escaparTexto(c.codigo)}</strong> <span class="sugerencia-sub">- ${escaparTexto(c.nombre)}</span>`;
+                div.addEventListener("mousedown", async (e) => {
+                    e.preventDefault();
+                    inputCod.value = c.codigo;
+                    inputCliente.value = c.nombre;
+                    Configuracion.aplicarEstiloFiltro(inputCod);
+                    Configuracion.aplicarEstiloFiltro(inputCliente);
+                    cerrarCod();
+                    await buscarListado();
+                });
+                listaCod.appendChild(div);
+            });
+            listaCod.style.display = "block";
+        };
+
+        inputCod.addEventListener("input", () => {
+            const enc = buscarClientePorCodigo(inputCod.value);
+            if (enc) {
+                inputCliente.value = enc.nombre;
+                Configuracion.aplicarEstiloFiltro(inputCliente);
+            }
+            mostrarCodigos(inputCod.value);
+        });
+        inputCod.addEventListener("focus", () => mostrarCodigos(inputCod.value));
+        inputCod.addEventListener("blur", () => setTimeout(cerrarCod, 150));
+        inputCod.addEventListener("keydown", async (e) => {
+            if (e.key === "ArrowDown" && itemsCod.length > 0) {
+                e.preventDefault();
+                idxCod = (idxCod + 1) % itemsCod.length;
+                listaCod.querySelectorAll(".sugerencia-item").forEach((el, i) => el.classList.toggle("activa", i === idxCod));
+            } else if (e.key === "ArrowUp" && itemsCod.length > 0) {
+                e.preventDefault();
+                idxCod = (idxCod - 1 + itemsCod.length) % itemsCod.length;
+                listaCod.querySelectorAll(".sugerencia-item").forEach((el, i) => el.classList.toggle("activa", i === idxCod));
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (listaCod.style.display === "block" && itemsCod[idxCod]) {
+                    const c = itemsCod[idxCod];
+                    inputCod.value = c.codigo;
+                    inputCliente.value = c.nombre;
+                    Configuracion.aplicarEstiloFiltro(inputCod);
+                    Configuracion.aplicarEstiloFiltro(inputCliente);
+                    cerrarCod();
+                }
+                await buscarListado();
+            }
+        });
+
+        ["filtroExtintor", "filtroDps", "filtroUbicacion"].forEach(id => {
+            document.getElementById(id).addEventListener("keydown", async (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    await buscarListado();
+                }
+            });
+        });
+    }
+
+    async function cargarClientes() {
+        const { data, error } = await _supabase
+            .from("clientes")
+            .select("*")
+            .order("nombre_cliente", { ascending: true });
+
+        if (error || !Array.isArray(data)) return;
+
+        listaClientesOficiales = data
+            .filter(c => c.nombre_cliente)
+            .map(c => ({
+                codigo: extraerCodigoCliente(c),
+                nombre: c.nombre_cliente.trim(),
+                razon: c.razon_social ? c.razon_social.trim() : ""
+            }));
+
+        controladorFiltroCliente?.actualizarClientes(listaClientesOficiales);
+    }
+
+    async function cargarMarcas() {
+        const { data, error } = await _supabase
+            .from("extintores")
+            .select("marca")
+            .limit(3000);
+
+        if (error || !Array.isArray(data)) return;
+        const setMarcas = new Set();
+        data.forEach(r => {
+            if (r.marca && String(r.marca).trim()) {
+                setMarcas.add(String(r.marca).trim().toUpperCase());
+            }
+        });
+        listaMarcasExistentes = Array.from(setMarcas).sort((a, b) => a.localeCompare(b, "es"));
+        const dl = document.getElementById("datalistMarcas");
+        dl.innerHTML = listaMarcasExistentes.map(m => `<option value="${escaparTexto(m)}">`).join("");
+    }
+
+    async function buscarListado() {
+        if (contarCeldasModificadas() > 0) {
+            const ok = confirm("⚠️ Tenés celdas modificadas sin grabar (en naranja). Si buscás de nuevo se perderán esos cambios. ¿Continuar?");
+            if (!ok) return;
+        }
+
+        const codTexto = document.getElementById("filtroCodCliente").value.trim();
+        const cliTexto = document.getElementById("filtroCliente").value.trim();
+        const extTexto = document.getElementById("filtroExtintor").value.trim();
+        const dpsTexto = document.getElementById("filtroDps").value.trim();
+        const ubicTexto = document.getElementById("filtroUbicacion").value.trim();
+
+        let clienteOficial = buscarClientePorNombre(cliTexto) || buscarClientePorCodigo(codTexto);
+
+        if (!clienteOficial && !cliTexto && !extTexto && !dpsTexto && !ubicTexto) {
+            alert("⚠️ Ingresá al menos un filtro (Cliente, Cod. Cliente, N° Extintor, N° DPS o Ubicación).");
+            return;
+        }
+
+        const tbody = document.getElementById("tbodyGestion");
+        tbody.innerHTML = `<tr><td colspan="13" class="sin-resultados">Buscando extintores...</td></tr>`;
+
+        try {
+            let query = _supabase.from("extintores").select("*").limit(2000);
+
+            if (clienteOficial) {
+                query = query.eq("cliente", clienteOficial.nombre);
+                document.getElementById("filtroCliente").value = clienteOficial.nombre;
+                document.getElementById("filtroCodCliente").value = clienteOficial.codigo || "";
+            } else if (cliTexto) {
+                query = query.ilike("cliente", `%${cliTexto}%`);
+            }
+
+            if (extTexto) query = query.eq("extintor_numero", extTexto);
+            if (dpsTexto) query = query.eq("numero_dps", dpsTexto);
+            if (ubicTexto) query = query.ilike("ubicacion", `%${ubicTexto}%`);
+
+            const { data, error } = await query;
+            if (error) throw error;
+
+            filasTabla = (data || []).map(mapearRegistroParaTabla);
+            ordenarListaFilas();
+            renderizarTabla();
+        } catch (err) {
+            console.error("Error en búsqueda:", err);
+            tbody.innerHTML = `<tr><td colspan="13" class="sin-resultados">⚠️ Error al consultar la base de datos.</td></tr>`;
+        }
+    }
+
+    function ordenarListaFilas() {
+        const { columna, ascendente } = ordenActual;
+        filasTabla.sort((a, b) => {
+            if (a.esNuevo && !b.esNuevo) return -1;
+            if (!a.esNuevo && b.esNuevo) return 1;
+
+            const valA = String(a.actual[columna] ?? "").toLowerCase();
+            const valB = String(b.actual[columna] ?? "").toLowerCase();
+
+            const numA = parseFloat(valA);
+            const numB = parseFloat(valB);
+            if (!isNaN(numA) && !isNaN(numB) && String(numA) === valA && String(numB) === valB) {
+                return ascendente ? numA - numB : numB - numA;
+            }
+            if (valA < valB) return ascendente ? -1 : 1;
+            if (valA > valB) return ascendente ? 1 : -1;
+            return 0;
+        });
+    }
+
+    function ordenarTabla(columna) {
+        if (ordenActual.columna === columna) {
+            ordenActual.ascendente = !ordenActual.ascendente;
+        } else {
+            ordenActual.columna = columna;
+            ordenActual.ascendente = true;
+        }
+        ordenarListaFilas();
+        renderizarTabla();
+    }
+
+    function renderizarTabla() {
+        const tbody = document.getElementById("tbodyGestion");
+        tbody.innerHTML = "";
+        document.getElementById("checkTodos").checked = false;
+
+        if (filasTabla.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="13" class="sin-resultados">No se encontraron extintores con esos filtros. Podés agregar uno con "➕ Nuevo Extintor".</td></tr>`;
+            actualizarBarraOperativa();
+            return;
+        }
+
+        filasTabla.forEach(fila => {
+            const tr = document.createElement("tr");
+            tr.dataset.rowKey = fila.rowKey;
+            if (fila.esNuevo) tr.classList.add("fila-nueva");
+            if (fila.modoRecarga) tr.classList.add("fila-recarga");
+
+            const tdClass = (campo, extra = "") => {
+                const list = [];
+                if (extra) list.push(extra);
+                if (fila.modificados.has(campo)) list.push("celda-modificada");
+                return list.length ? ` class="${list.join(" ")}"` : "";
+            };
+            const val = (campo) => escaparTexto(fila.actual[campo] ?? "");
+
+            tr.innerHTML = `
+                <td class="celda-check sticky-col-check">
+                    <input type="checkbox" class="check-fila" value="${fila.rowKey}" onchange="actualizarBarraOperativa()">
+                </td>
+                <td${tdClass("extintor_numero", "sticky-col-ext")}>
+                    <input type="text" class="celda-input ext-destacado" data-campo="extintor_numero" value="${val("extintor_numero")}" ${fila.esNuevo ? "" : "disabled"}>
+                </td>
+                <td${tdClass("numero_dps")}>
+                    <input type="text" class="celda-input" data-campo="numero_dps" value="${val("numero_dps")}">
+                </td>
+                <td${tdClass("oblea")}>
+                    <select class="celda-select" data-campo="oblea">
+                        <option value="" ${fila.actual.oblea === "" ? "selected" : ""}></option>
+                        <option value="general" ${fila.actual.oblea === "general" ? "selected" : ""}>General</option>
+                        <option value="vehicular" ${fila.actual.oblea === "vehicular" ? "selected" : ""}>Vehicular</option>
+                    </select>
+                </td>
+                <td${tdClass("vto_carga")}>
+                    <input type="text" class="celda-input input-fecha-celda" data-campo="vto_carga" value="${val("vto_carga")}">
+                </td>
+                <td${tdClass("vto_prueb_hidr")}>
+                    <input type="text" class="celda-input input-fecha-celda" data-campo="vto_prueb_hidr" value="${val("vto_prueb_hidr")}">
+                </td>
+                <td${tdClass("marca")}>
+                    <input type="text" class="celda-input" data-campo="marca" list="datalistMarcas" value="${val("marca")}">
+                </td>
+                <td${tdClass("tipo")}>
+                    <input type="text" class="celda-input" data-campo="tipo" list="datalistTipos" value="${val("tipo")}">
+                </td>
+                <td${tdClass("agente_extintor")}>
+                    <input type="text" class="celda-input" data-campo="agente_extintor" value="${val("agente_extintor")}">
+                </td>
+                <td${tdClass("capacidad")}>
+                    <input type="text" class="celda-input" data-campo="capacidad" value="${val("capacidad")}">
+                </td>
+                <td${tdClass("ano_fab")}>
+                    <input type="number" class="celda-input" data-campo="ano_fab" value="${val("ano_fab")}">
+                </td>
+                <td${tdClass("identificacion_puesto")}>
+                    <input type="number" class="celda-input" data-campo="identificacion_puesto" value="${val("identificacion_puesto")}">
+                </td>
+                <td${tdClass("ubicacion")}>
+                    <input type="text" class="celda-input izq" data-campo="ubicacion" value="${val("ubicacion")}">
+                </td>
+            `;
+
+            conectarEventosFila(tr, fila);
+            tbody.appendChild(tr);
+        });
+
+        Configuracion.activarFechas(".input-fecha-celda");
+        actualizarBarraOperativa();
+    }
+
+    function conectarEventosFila(tr, fila) {
+        const controles = Array.from(tr.querySelectorAll(".celda-input, .celda-select"));
+
+        controles.forEach(ctrl => {
+            const campo = ctrl.dataset.campo;
+
+            const procesarCambio = () => {
+                let valor = ctrl.value;
+
+                if (["marca", "tipo", "agente_extintor"].includes(campo)) {
+                    valor = valor.toUpperCase();
+                }
+
+                if (campo === "tipo") {
+                    const mapa = { ABC: "PQS", BC: "CO2", A: "AFFF", K: "K" };
+                    const limpioTipo = valor.trim();
+                    if (mapa[limpioTipo] && !fila.actual.agente_extintor) {
+                        fila.actual.agente_extintor = mapa[limpioTipo];
+                        const inpAg = tr.querySelector('[data-campo="agente_extintor"]');
+                        if (inpAg) {
+                            inpAg.value = mapa[limpioTipo];
+                            evaluarEstadoCelda(fila, "agente_extintor", inpAg);
+                        }
+                    }
+                }
+
+                fila.actual[campo] = valor;
+                evaluarEstadoCelda(fila, campo, ctrl);
+                actualizarBarraOperativa();
+            };
+
+            ctrl.addEventListener("input", procesarCambio);
+            ctrl.addEventListener("change", procesarCambio);
+
+            ctrl.addEventListener("blur", () => {
+                if (campo === "vto_prueb_hidr" || campo === "vto_carga") {
+                    Configuracion.formatearFechaAuto(ctrl);
+                    const val = ctrl.value.trim();
+                    if (val && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(val)) {
+                        alert("⚠️ Formato de fecha inválido. Usá MM/AA (Ej: 11/28).");
+                        ctrl.value = fila.original[campo] || "";
+                    }
+                    fila.actual[campo] = ctrl.value.trim();
+                    evaluarEstadoCelda(fila, campo, ctrl);
+                    actualizarBarraOperativa();
+                } else if (campo === "tipo") {
+                    const val = ctrl.value.trim().toUpperCase();
+                    const permitidos = ["A", "AB", "ABC", "BC", "K"];
+                    if (val && !permitidos.includes(val)) {
+                        alert("⚠️ Tipo inválido. Permitidos: A, AB, ABC, BC o K.");
+                        ctrl.value = fila.original[campo] || "";
+                        fila.actual[campo] = ctrl.value;
+                        evaluarEstadoCelda(fila, campo, ctrl);
+                        actualizarBarraOperativa();
+                    } else {
+                        ctrl.value = val;
+                        fila.actual[campo] = val;
+                        evaluarEstadoCelda(fila, campo, ctrl);
+                        actualizarBarraOperativa();
+                    }
+                } else if (campo === "capacidad") {
+                    const norm = normalizarCapacidad(ctrl.value);
+                    ctrl.value = norm;
+                    fila.actual[campo] = norm;
+                    evaluarEstadoCelda(fila, campo, ctrl);
+                    actualizarBarraOperativa();
+                } else if (["marca", "agente_extintor", "ubicacion", "extintor_numero", "numero_dps"].includes(campo)) {
+                    const limpio = campo === "ubicacion" || campo === "extintor_numero" || campo === "numero_dps"
+                        ? ctrl.value.trim()
+                        : ctrl.value.trim().toUpperCase();
+                    ctrl.value = limpio;
+                    fila.actual[campo] = limpio;
+                    evaluarEstadoCelda(fila, campo, ctrl);
+                    actualizarBarraOperativa();
+                }
+            });
+        });
+    }
+
+    function evaluarEstadoCelda(fila, campo, ctrl) {
+        const td = ctrl.closest("td");
+        const valOrig = String(fila.original[campo] ?? "").trim();
+        const valAct = String(fila.actual[campo] ?? "").trim();
+
+        const cambio = fila.esNuevo ? valAct !== "" : valAct !== valOrig;
+        if (cambio) {
+            fila.modificados.add(campo);
+            td.classList.add("celda-modificada");
+        } else {
+            fila.modificados.delete(campo);
+            td.classList.remove("celda-modificada");
+        }
+    }
+
+    function contarCeldasModificadas() {
+        return filasTabla.reduce((acc, f) => acc + f.modificados.size, 0);
+    }
+
+    function obtenerFilasSeleccionadas() {
+        const keys = Array.from(document.querySelectorAll(".check-fila:checked")).map(cb => cb.value);
+        return filasTabla.filter(f => keys.includes(f.rowKey));
+    }
+
+    function actualizarBarraOperativa() {
+        const totalFilas = filasTabla.length;
+        const totalCeldasMod = contarCeldasModificadas();
+        const filasConCambios = filasTabla.filter(f => f.modificados.size > 0 || f.esNuevo).length;
+        const seleccionadas = obtenerFilasSeleccionadas();
+        const guardadasSel = seleccionadas.filter(f => !f.esNuevo);
+
+        const clienteFiltro = document.getElementById("filtroCliente").value.trim();
+        document.getElementById("resumenListado").textContent = totalFilas > 0
+            ? `${clienteFiltro ? clienteFiltro + " · " : ""}${totalFilas} extintor(es) en pantalla`
+            : "Sin registros cargados en pantalla.";
+
+        const barra = document.getElementById("barraOperativa");
+        const badge = document.getElementById("badgePendientes");
+        const btnGrabar = document.getElementById("btnGrabarTodo");
+        const btnDescartar = document.getElementById("btnDescartarCambios");
+
+        document.getElementById("contCambiosBtn").textContent = filasConCambios;
+        document.getElementById("contSeleccionados").textContent = guardadasSel.length;
+        document.getElementById("contSelEliminar").textContent = seleccionadas.length;
+
+        document.getElementById("btnRecargaLote").disabled = guardadasSel.length === 0;
+        document.getElementById("btnReemplazarSel").disabled = guardadasSel.length !== 1;
+        document.getElementById("btnImprimirSel").disabled = guardadasSel.length !== 1;
+        document.getElementById("btnEliminarLote").disabled = seleccionadas.length === 0;
+
+        if (totalCeldasMod > 0 || filasConCambios > 0) {
+            barra.classList.add("con-pendientes");
+            badge.classList.add("activo");
+            badge.textContent = `${totalCeldasMod} celda(s) sin grabar en ${filasConCambios} equipo(s)`;
+            btnGrabar.disabled = false;
+            btnDescartar.disabled = false;
+        } else {
+            barra.classList.remove("con-pendientes");
+            badge.classList.remove("activo");
+            btnGrabar.disabled = true;
+            btnDescartar.disabled = true;
+        }
+    }
+
+    function toggleSeleccionarTodos(cb) {
+        document.querySelectorAll(".check-fila").forEach(item => {
+            item.checked = cb.checked;
+        });
+        actualizarBarraOperativa();
+    }
+
+    function agregarFilaNueva() {
+        const cliTexto = document.getElementById("filtroCliente").value.trim();
+        const codTexto = document.getElementById("filtroCodCliente").value.trim();
+        const clienteOficial = buscarClientePorNombre(cliTexto) || buscarClientePorCodigo(codTexto);
+
+        if (!clienteOficial) {
+            alert("⚠️ Primero seleccioná un Cliente válido en el filtro superior para agregarle un extintor nuevo.");
+            document.getElementById("filtroCliente").focus();
+            return;
+        }
+
+        contadorFilasNuevas += 1;
+        const vacio = {
+            extintor_numero: "",
+            numero_dps: "",
+            oblea: "",
+            marca: "",
+            tipo: "",
+            agente_extintor: "",
+            capacidad: "",
+            ano_fab: "",
+            vto_prueb_hidr: "",
+            vto_carga: "",
+            identificacion_puesto: "",
+            ubicacion: ""
+        };
+
+        filasTabla.unshift({
+            rowKey: `new_${contadorFilasNuevas}`,
+            id: null,
+            esNuevo: true,
+            cliente: clienteOficial.nombre,
+            original: { ...vacio },
+            actual: { ...vacio },
+            modificados: new Set(),
+            modoRecarga: false
+        });
+
+        renderizarTabla();
+        const primerInput = document.querySelector(`tr[data-row-key="new_${contadorFilasNuevas}"] [data-campo="extintor_numero"]`);
+        if (primerInput) primerInput.focus();
+    }
+
+    function quitarFilaNueva(rowKey) {
+        filasTabla = filasTabla.filter(f => f.rowKey !== rowKey);
+        renderizarTabla();
+    }
+
+    function descartarCambiosNoGuardados() {
+        filasTabla = filasTabla.filter(f => !f.esNuevo);
+        filasTabla.forEach(f => {
+            f.actual = { ...f.original };
+            f.modificados.clear();
+            f.modoRecarga = false;
+        });
+        renderizarTabla();
+    }
+
+    function construirPayloadBD(fila) {
+        const a = fila.actual;
+        return {
+            cliente: fila.cliente,
+            extintor_numero: (a.extintor_numero || "").trim() || null,
+            numero_dps: (a.numero_dps || "").trim() || null,
+            oblea: normalizarOblea(a.oblea) || null,
+            marca: (a.marca || "").trim().toUpperCase() || null,
+            tipo: (a.tipo || "").trim().toUpperCase() || null,
+            agente_extintor: (a.agente_extintor || "").trim().toUpperCase() || null,
+            capacidad: normalizarCapacidad(a.capacidad) || "",
+            ano_fab: a.ano_fab ? parseInt(a.ano_fab, 10) : null,
+            vto_prueb_hidr: formatearFechaSQL(a.vto_prueb_hidr),
+            vto_carga: formatearFechaSQL(a.vto_carga),
+            identificacion_puesto: a.identificacion_puesto ? parseInt(a.identificacion_puesto, 10) : null,
+            ubicacion: (a.ubicacion || "").trim() || null
+        };
+    }
+
+    async function registrarEnHistorialRevisiones(extintorId, datosRegistro, accion = null) {
+        if (!extintorId) return;
+        const payloadHistorial = {
+            extintor_id: extintorId,
+            fecha_revision: new Date().toISOString()
+        };
+        if (accion) payloadHistorial.accion = accion;
+
+        CAMPOS_HISTORIAL.forEach(campo => {
+            payloadHistorial[campo] = datosRegistro[campo] ?? null;
+        });
+
+        let { error } = await _supabase
+            .from("historial_revisiones")
+            .insert([payloadHistorial]);
+
+        if (error && accion && /accion/i.test(error.message || "")) {
+            delete payloadHistorial.accion;
+            await _supabase.from("historial_revisiones").insert([payloadHistorial]);
+        }
+    }
+
+    async function grabarTodosLosCambios() {
+        const filasPendientes = filasTabla.filter(f => f.modificados.size > 0 || f.esNuevo);
+        if (filasPendientes.length === 0) return;
+
+        for (const f of filasPendientes) {
+            if (!String(f.actual.extintor_numero || "").trim()) {
+                alert("⚠️ Todas las filas nuevas o modificadas deben tener N° de Extintor.");
+                return;
+            }
+        }
+
+        const btn = document.getElementById("btnGrabarTodo");
+        btn.disabled = true;
+        btn.textContent = "⏳ Grabando...";
+
+        try {
+            for (const fila of filasPendientes) {
+                const payload = construirPayloadBD(fila);
+
+                if (fila.esNuevo) {
+                    const { data, error } = await _supabase
+                        .from("extintores")
+                        .insert([payload])
+                        .select()
+                        .single();
+
+                    if (error) throw error;
+
+                    await registrarEnHistorialRevisiones(data.id, data, "ALTA");
+                    const reemplazo = mapearRegistroParaTabla(data);
+                    Object.assign(fila, reemplazo);
+                } else {
+                    const { data, error } = await _supabase
+                        .from("extintores")
+                        .update(payload)
+                        .eq("id", fila.id)
+                        .select()
+                        .single();
+
+                    if (error) throw error;
+
+                    const accion = fila.modoRecarga ? "RECARGA" : null;
+                    await registrarEnHistorialRevisiones(fila.id, data, accion);
+                    const actualizado = mapearRegistroParaTabla(data);
+                    Object.assign(fila, actualizado);
+                }
+            }
+
+            await cargarMarcas();
+            btn.innerHTML = `💾 Grabar Cambios (<span id="contCambiosBtn">0</span>)`;
+            renderizarTabla();
+        } catch (err) {
+            console.error("Error al grabar cambios en lote:", err);
+            alert(`⚠️ Error al grabar en la base de datos: ${err.message || ""}`);
+        } finally {
+            btn.innerHTML = `💾 Grabar Cambios (<span id="contCambiosBtn">0</span>)`;
+            actualizarBarraOperativa();
+        }
+    }
+
+    // --- RECARGA INDIVIDUAL O EN LOTE ---
+    function calcularFechasRecarga(vencPhTexto) {
+        const ahora = new Date();
+        const anioCarga = ahora.getFullYear() + 1;
+        const mesCarga = ahora.getMonth() + 1;
+        const fechaNuevaCarga = new Date(anioCarga, mesCarga, 0);
+        const nuevaCargaStr = formatearMesAnioDesdeDate(fechaNuevaCarga);
+
+        const fechaPhActual = obtenerUltimoDiaDeFecha(vencPhTexto);
+        let nuevoPhStr = vencPhTexto;
+        if (!fechaPhActual || fechaNuevaCarga.getTime() > fechaPhActual.getTime()) {
+            const fechaNuevoPh = new Date(anioCarga + 4, mesCarga, 0);
+            nuevoPhStr = formatearMesAnioDesdeDate(fechaNuevoPh);
+        }
+        return { nuevaCargaStr, nuevoPhStr };
+    }
+
+    function abrirModalRecargaIndividual(rowKey) {
+        const fila = filasTabla.find(f => f.rowKey === rowKey && !f.esNuevo);
+        if (!fila) return;
+        abrirModalRecarga([fila]);
+    }
+
+    function abrirModalRecargaLote() {
+        const keys = Array.from(document.querySelectorAll(".check-fila:checked")).map(cb => cb.value);
+        const seleccionadas = filasTabla.filter(f => keys.includes(f.rowKey) && !f.esNuevo);
+        if (seleccionadas.length === 0) {
+            alert("⚠️ Seleccioná al menos un extintor ya guardado para aplicar recarga.");
+            return;
+        }
+        abrirModalRecarga(seleccionadas);
+    }
+
+    function abrirModalRecarga(filas) {
+        filasParaRecargaModal = filas;
+        const { nuevaCargaStr } = calcularFechasRecarga("");
+        document.getElementById("infoRecargaModal").innerHTML =
+            `Se actualizará <strong>Vto. Carga a ${nuevaCargaStr}</strong> (y Vto. PH +5 años si corresponde) en <strong>${filas.length}</strong> equipo(s). Ingresá los nuevos N° DPS:`;
+
+        const cont = document.getElementById("contenedorItemsRecarga");
+        cont.innerHTML = filas.map(f => `
+            <div class="item-modal-fila">
+                <div>
+                    <strong>Ext. N° ${escaparTexto(f.actual.extintor_numero)}</strong>
+                    <span style="color:#64748b; font-size:12px;"> (${escaparTexto(f.actual.ubicacion || "Sin ubicación")})</span>
+                </div>
+                <input type="text" class="input-dps-recarga" data-row-key="${f.rowKey}" value="${escaparTexto(f.actual.numero_dps || "")}">
+            </div>
+        `).join("");
+
+        document.getElementById("modalRecarga").classList.add("activo");
+        const primerDps = cont.querySelector(".input-dps-recarga");
+        if (primerDps) setTimeout(() => { primerDps.focus(); primerDps.select(); }, 40);
+    }
+
+    function cerrarModalRecarga() {
+        document.getElementById("modalRecarga").classList.remove("activo");
+    }
+
+    async function confirmarRecargaModal() {
+        const inputs = Array.from(document.querySelectorAll("#contenedorItemsRecarga .input-dps-recarga"));
+        const btn = document.getElementById("btnConfirmarRecarga");
+        btn.disabled = true;
+        btn.textContent = "⏳ Aplicando...";
+
+        try {
+            for (const inp of inputs) {
+                const fila = filasTabla.find(f => f.rowKey === inp.dataset.rowKey);
+                if (!fila) continue;
+
+                const { nuevaCargaStr, nuevoPhStr } = calcularFechasRecarga(fila.actual.vto_prueb_hidr);
+                fila.actual.vto_carga = nuevaCargaStr;
+                fila.actual.vto_prueb_hidr = nuevoPhStr;
+                const nuevoDps = inp.value.trim();
+                if (nuevoDps) fila.actual.numero_dps = nuevoDps;
+
+                const payload = construirPayloadBD(fila);
+                const { data, error } = await _supabase
+                    .from("extintores")
+                    .update(payload)
+                    .eq("id", fila.id)
+                    .select()
+                    .single();
+
+                if (error) throw error;
+
+                await registrarEnHistorialRevisiones(fila.id, data, "RECARGA");
+                const actualizado = mapearRegistroParaTabla(data);
+                actualizado.modoRecarga = true;
+                Object.assign(fila, actualizado);
+            }
+
+            cerrarModalRecarga();
+            renderizarTabla();
+        } catch (err) {
+            console.error("Error al aplicar recarga:", err);
+            alert("⚠️ Error al guardar la recarga en la base de datos.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "💾 Aplicar y Grabar Recarga";
+        }
+    }
+
+    // --- REEMPLAZO DE EXTINTOR ---
+    function abrirModalReemplazo(rowKey) {
+        const fila = filasTabla.find(f => f.rowKey === rowKey && !f.esNuevo);
+        if (!fila) return;
+        filaParaReemplazoModal = fila;
+
+        document.getElementById("infoReemplazoModal").innerHTML =
+            `Se dará de baja en historial el <strong>Extintor N° ${escaparTexto(fila.actual.extintor_numero)}</strong> de <strong>${escaparTexto(fila.cliente)}</strong> y se creará el reemplazo manteniendo sus demás datos.`;
+
+        document.getElementById("reempNuevoExtintor").value = "";
+        document.getElementById("reempNuevoDps").value = fila.actual.numero_dps || "";
+        document.getElementById("reempAnoFab").value = fila.actual.ano_fab || "";
+
+        document.getElementById("modalReemplazo").classList.add("activo");
+        setTimeout(() => document.getElementById("reempNuevoExtintor").focus(), 40);
+    }
+
+    function cerrarModalReemplazo() {
+        document.getElementById("modalReemplazo").classList.remove("activo");
+    }
+
+    async function confirmarReemplazoModal() {
+        if (!filaParaReemplazoModal) return;
+        const nuevoExt = document.getElementById("reempNuevoExtintor").value.trim();
+        if (!nuevoExt) {
+            alert("⚠️ Ingresá el nuevo N° de Extintor.");
+            document.getElementById("reempNuevoExtintor").focus();
+            return;
+        }
+
+        const btn = document.getElementById("btnConfirmarReemplazo");
+        btn.disabled = true;
+        btn.textContent = "⏳ Reemplazando...";
+
+        try {
+            const snapshotAnterior = construirPayloadBD(filaParaReemplazoModal);
+            await registrarEnHistorialRevisiones(filaParaReemplazoModal.id, snapshotAnterior, "ELIMINADO");
+
+            const { error: delError } = await _supabase
+                .from("extintores")
+                .delete()
+                .eq("id", filaParaReemplazoModal.id);
+            if (delError) throw delError;
+
+            const nuevoPayload = {
+                ...snapshotAnterior,
+                extintor_numero: nuevoExt,
+                numero_dps: document.getElementById("reempNuevoDps").value.trim() || null,
+                ano_fab: document.getElementById("reempAnoFab").value ? parseInt(document.getElementById("reempAnoFab").value, 10) : null
+            };
+
+            const { data: creado, error: insError } = await _supabase
+                .from("extintores")
+                .insert([nuevoPayload])
+                .select()
+                .single();
+            if (insError) throw insError;
+
+            await registrarEnHistorialRevisiones(creado.id, creado, "ALTA");
+
+            const idx = filasTabla.findIndex(f => f.rowKey === filaParaReemplazoModal.rowKey);
+            if (idx >= 0) {
+                filasTabla[idx] = mapearRegistroParaTabla(creado);
+            }
+
+            cerrarModalReemplazo();
+            renderizarTabla();
+        } catch (err) {
+            console.error("Error en reemplazo:", err);
+            alert("⚠️ Error al reemplazar el extintor en la base de datos.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "💾 Confirmar Reemplazo";
+        }
+    }
+
+    // --- ACCIONES SOBRE SELECCIONADOS ---
+    function abrirModalReemplazoSeleccionado() {
+        const guardadasSel = obtenerFilasSeleccionadas().filter(f => !f.esNuevo);
+        if (guardadasSel.length !== 1) {
+            alert("⚠️ Seleccioná exactamente 1 extintor guardado para reemplazar.");
+            return;
+        }
+        abrirModalReemplazo(guardadasSel[0].rowKey);
+    }
+
+    function imprimirObleaSeleccionada() {
+        const guardadasSel = obtenerFilasSeleccionadas().filter(f => !f.esNuevo);
+        if (guardadasSel.length !== 1) {
+            alert("⚠️ Seleccioná exactamente 1 extintor guardado para imprimir su oblea.");
+            return;
+        }
+        const fila = guardadasSel[0];
+        if (fila.modificados.size > 0) {
+            alert("⚠️ Este extintor tiene celdas sin grabar (en naranja). Grabá los cambios antes de imprimir la oblea.");
+            return;
+        }
+        const tipoNorm = normalizarOblea(fila.actual.oblea) || "general";
+        window.location.href = `imprimir_oblea.html?id=${encodeURIComponent(fila.id)}&tipo=${encodeURIComponent(tipoNorm)}`;
+    }
+
+    async function eliminarSeleccionados() {
+        const seleccionadas = obtenerFilasSeleccionadas();
+        if (seleccionadas.length === 0) return;
+
+        const nuevasSel = seleccionadas.filter(f => f.esNuevo);
+        const guardadasSel = seleccionadas.filter(f => !f.esNuevo);
+
+        if (guardadasSel.length > 0) {
+            const detalle = guardadasSel.length === 1
+                ? `el extintor N° ${guardadasSel[0].actual.extintor_numero} de "${guardadasSel[0].cliente}"`
+                : `los ${guardadasSel.length} extintores seleccionados`;
+            const confirmar = confirm(`¿Eliminar ${detalle}?`);
+            if (!confirmar) return;
+        }
+
+        const btn = document.getElementById("btnEliminarLote");
+        btn.disabled = true;
+
+        try {
+            for (const fila of guardadasSel) {
+                const snapshot = construirPayloadBD(fila);
+                await registrarEnHistorialRevisiones(fila.id, snapshot, "ELIMINADO");
+
+                const { error } = await _supabase
+                    .from("extintores")
+                    .delete()
+                    .eq("id", fila.id);
+                if (error) throw error;
+            }
+
+            const keysAEliminar = new Set([...nuevasSel, ...guardadasSel].map(f => f.rowKey));
+            filasTabla = filasTabla.filter(f => !keysAEliminar.has(f.rowKey));
+            renderizarTabla();
+        } catch (err) {
+            console.error("Error al eliminar seleccionados:", err);
+            alert("⚠️ Ocurrió un error al eliminar uno o más extintores.");
+        } finally {
+            actualizarBarraOperativa();
+        }
+    }
+
+    function limpiarFiltrosYTabla() {
+        if (contarCeldasModificadas() > 0) {
+            const ok = confirm("⚠️ Tenés cambios sin grabar en naranja. ¿Querés limpiar igualmente?");
+            if (!ok) return;
+        }
+        document.getElementById("filtroCodCliente").value = "";
+        document.getElementById("filtroCliente").value = "";
+        document.getElementById("filtroExtintor").value = "";
+        document.getElementById("filtroDps").value = "";
+        document.getElementById("filtroUbicacion").value = "";
+        ["filtroCodCliente", "filtroCliente", "filtroExtintor", "filtroDps", "filtroUbicacion"].forEach(id => {
+            Configuracion.aplicarEstiloFiltro(document.getElementById(id));
+        });
+        filasTabla = [];
+        renderizarTabla();
+    }
+</script>
+
+</body>
+</html>
