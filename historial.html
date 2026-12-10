@@ -616,6 +616,10 @@
             <button type="button" id="btnFiltrar" class="btn btn-buscar">Buscar</button>
             <button type="button" id="btnLimpiar" class="btn btn-limpiar">Limpiar filtros</button>
             <button type="button" id="btnImprimir" class="btn btn-imprimir">Imprimir</button>
+            <label class="opcion-check" for="chkMostrarTodosCambios">
+                <input type="checkbox" id="chkMostrarTodosCambios">
+                Mostrar todos los cambios cronológicos
+            </label>
             <label class="opcion-check" for="chkIncluirEstadoAnterior">
                 <input type="checkbox" id="chkIncluirEstadoAnterior">
                 Incluir estado anterior
@@ -1164,92 +1168,27 @@
             return true;
         }
 
-        function obtenerBloqueParaSerie(serie, fechaDesde, fechaHasta, incluirSinCambios, incluirEstadoAnterior, filtroMov) {
+        function obtenerBloqueParaSerie(
+            serie,
+            fechaDesde,
+            fechaHasta,
+            incluirSinCambios,
+            incluirEstadoAnterior,
+            mostrarTodosCambios,
+            filtroMov
+        ) {
             const tieneRangoFecha = Boolean(fechaDesde || fechaHasta);
+            const indicesCoincidentes = [];
 
-            if (!tieneRangoFecha) {
-                const indicesCoincidentes = [];
-                serie.eventos.forEach((ev, idx) => {
-                    if (eventoCoincideConTiposSeleccionados(ev, filtroMov)) {
-                        indicesCoincidentes.push(idx);
-                    }
-                });
-
-                if (indicesCoincidentes.length === 0) return null;
-
-                let cambioDps = false;
-                let cambioPh = false;
-                const filasResultantes = [];
-                const mapaPorIdx = new Map();
-
-                indicesCoincidentes.forEach(idx => {
-                    const ev = serie.eventos[idx];
-
-                    if (incluirEstadoAnterior && idx > 0) {
-                        if (!mapaPorIdx.has(idx - 1)) {
-                            const evPrevio = serie.eventos[idx - 1];
-                            const filaPrevia = {
-                                registro: evPrevio.registro,
-                                esInicial: false,
-                                esNuevo: false,
-                                esEliminado: false,
-                                esOculto: evPrevio.esOculto,
-                                esSinCambios: false,
-                                esReferenciaPrevia: true,
-                                esDeTablaHistorial: false,
-                                camposCambiados: new Set()
-                            };
-                            mapaPorIdx.set(idx - 1, filaPrevia);
-                            filasResultantes.push(filaPrevia);
-                        } else if (ev.esCambio) {
-                            const filaExistente = mapaPorIdx.get(idx - 1);
-                            if (!filaExistente.esCambio) {
-                                filaExistente.esReferenciaPrevia = true;
-                            }
-                        }
-                    }
-
-                    if (!mapaPorIdx.has(idx)) {
-                        if (ev.esCambio && ev.camposCambiados.has("numero_dps")) cambioDps = true;
-                        if (ev.esCambio && ev.camposCambiados.has("vto_prueb_hidr")) cambioPh = true;
-
-                        const filaActual = {
-                            registro: ev.registro,
-                            esInicial: ev.esInicial,
-                            esNuevo: ev.esNuevo,
-                            esEliminado: ev.esEliminado,
-                            esOculto: ev.esOculto,
-                            esCambio: ev.esCambio,
-                            esSinCambios: false,
-                            esReferenciaPrevia: false,
-                            esDeTablaHistorial: true,
-                            camposCambiados: ev.camposCambiados
-                        };
-                        mapaPorIdx.set(idx, filaActual);
-                        filasResultantes.push(filaActual);
-                    }
-                });
-
-                return {
-                    esSinCambios: false,
-                    cambioDps,
-                    cambioPh,
-                    filas: filasResultantes
-                };
-            }
-
-            const indicesEnRango = [];
             serie.eventos.forEach((ev, idx) => {
-                if (
-                    dentroDeRangoFecha(ev.fechaObj, fechaDesde, fechaHasta) &&
-                    eventoCoincideConTiposSeleccionados(ev, filtroMov)
-                ) {
-                    indicesEnRango.push(idx);
+                const enFecha = tieneRangoFecha ? dentroDeRangoFecha(ev.fechaObj, fechaDesde, fechaHasta) : true;
+                if (enFecha && eventoCoincideConTiposSeleccionados(ev, filtroMov)) {
+                    indicesCoincidentes.push(idx);
                 }
             });
 
-            if (indicesEnRango.length === 0) {
-                if (!incluirSinCambios) return null;
+            if (indicesCoincidentes.length === 0) {
+                if (!tieneRangoFecha || !incluirSinCambios) return null;
 
                 let ultimoEvHastaRango = null;
                 serie.eventos.forEach(ev => {
@@ -1278,12 +1217,89 @@
                 };
             }
 
-            const filasResultantes = [];
-            const mapaPorIdx = new Map();
+            if (!mostrarTodosCambios) {
+                const primerIdx = indicesCoincidentes[0];
+                const ultimoIdx = indicesCoincidentes[indicesCoincidentes.length - 1];
+                const evFinal = serie.eventos[ultimoIdx];
+
+                const camposAcumulados = new Set();
+                let cambioDps = false;
+                let cambioPh = false;
+                let huboNuevoEnPeriodo = false;
+
+                indicesCoincidentes.forEach(idx => {
+                    const ev = serie.eventos[idx];
+                    if (ev.esNuevo) huboNuevoEnPeriodo = true;
+                    if (ev.esCambio && ev.camposCambiados) {
+                        ev.camposCambiados.forEach(campo => {
+                            camposAcumulados.add(campo);
+                            if (campo === "numero_dps") cambioDps = true;
+                            if (campo === "vto_prueb_hidr") cambioPh = true;
+                        });
+                    }
+                });
+
+                if (primerIdx > 0 && !evFinal.esEliminado) {
+                    const regBase = serie.eventos[primerIdx - 1].registro;
+                    const regFinal = evFinal.registro;
+                    CAMPOS_COMPARABLES.forEach(campo => {
+                        if (camposAcumulados.has(campo)) {
+                            const valBase = valorNormalizadoCampo(regBase, campo);
+                            const valFin = valorNormalizadoCampo(regFinal, campo);
+                            if (valBase === valFin) {
+                                camposAcumulados.delete(campo);
+                            }
+                        }
+                    });
+                }
+
+                const filasResultantes = [];
+
+                if (incluirEstadoAnterior && primerIdx > 0) {
+                    const evPrevio = serie.eventos[primerIdx - 1];
+                    filasResultantes.push({
+                        registro: evPrevio.registro,
+                        esInicial: false,
+                        esNuevo: false,
+                        esEliminado: false,
+                        esOculto: evPrevio.esOculto,
+                        esSinCambios: false,
+                        esReferenciaPrevia: true,
+                        esDeTablaHistorial: false,
+                        camposCambiados: new Set()
+                    });
+                }
+
+                const esCambioFinal = !evFinal.esEliminado && camposAcumulados.size > 0;
+                const esNuevoFinal = !evFinal.esEliminado && !esCambioFinal && (evFinal.esNuevo || huboNuevoEnPeriodo);
+
+                filasResultantes.push({
+                    registro: evFinal.registro,
+                    esInicial: evFinal.esInicial && !esCambioFinal,
+                    esNuevo: esNuevoFinal,
+                    esEliminado: evFinal.esEliminado,
+                    esOculto: evFinal.esOculto,
+                    esCambio: esCambioFinal,
+                    esSinCambios: false,
+                    esReferenciaPrevia: false,
+                    esDeTablaHistorial: true,
+                    camposCambiados: camposAcumulados
+                });
+
+                return {
+                    esSinCambios: false,
+                    cambioDps,
+                    cambioPh,
+                    filas: filasResultantes
+                };
+            }
+
             let cambioDps = false;
             let cambioPh = false;
+            const filasResultantes = [];
+            const mapaPorIdx = new Map();
 
-            indicesEnRango.forEach(idx => {
+            indicesCoincidentes.forEach(idx => {
                 const ev = serie.eventos[idx];
 
                 if (incluirEstadoAnterior && idx > 0) {
@@ -1477,6 +1493,7 @@
             const hasta = document.getElementById("fechaHasta").value.trim();
             const extintores = obtenerValoresMultiples(".input-extintor", false);
             const dps = obtenerValoresMultiples(".input-dps", false);
+            const todosCambios = document.getElementById("chkMostrarTodosCambios").checked;
             const estadoAnterior = document.getElementById("chkIncluirEstadoAnterior").checked;
             const sinCambios = document.getElementById("chkIncluirSinCambios").checked;
             const filtroMov = obtenerFiltroTiposMovimiento();
@@ -1493,6 +1510,7 @@
                     .map(op => op.etiqueta);
                 partes.push(`<strong>Movimientos:</strong> ${nombresMov.length > 0 ? nombresMov.join(", ") : "Ninguno"}`);
             }
+            partes.push(`<strong>Vista:</strong> ${todosCambios ? "Todos los cambios cronológicos" : "Estado final del período"}`);
             if (estadoAnterior) partes.push(`<strong>Incluye estado anterior:</strong> Sí`);
             if (sinCambios) partes.push(`<strong>Incluye sin cambios:</strong> Sí`);
 
@@ -1513,6 +1531,7 @@
             const hastaTexto = document.getElementById("fechaHasta").value.trim();
             const extintoresFiltro = obtenerValoresMultiples(".input-extintor");
             const dpsFiltro = obtenerValoresMultiples(".input-dps");
+            const mostrarTodosCambios = document.getElementById("chkMostrarTodosCambios").checked;
             const incluirEstadoAnterior = document.getElementById("chkIncluirEstadoAnterior").checked;
             const incluirSinCambios = document.getElementById("chkIncluirSinCambios").checked;
             const filtroMov = obtenerFiltroTiposMovimiento();
@@ -1544,6 +1563,7 @@
                     fechaHasta,
                     incluirSinCambios,
                     incluirEstadoAnterior,
+                    mostrarTodosCambios,
                     filtroMov
                 );
                 if (bloque && bloque.filas.length > 0) {
@@ -1862,6 +1882,12 @@
             document.getElementById("btnFiltrar").addEventListener("click", aplicarFiltros);
             document.getElementById("btnImprimir").addEventListener("click", imprimirListado);
 
+            document.getElementById("chkMostrarTodosCambios").addEventListener("change", () => {
+                if (huboBusquedaActiva) {
+                    aplicarFiltros();
+                }
+            });
+
             document.getElementById("chkIncluirEstadoAnterior").addEventListener("change", () => {
                 if (huboBusquedaActiva) {
                     aplicarFiltros();
@@ -1888,6 +1914,7 @@
                 document.querySelectorAll(SELECTOR_FILTROS).forEach(el => {
                     el.value = "";
                 });
+                document.getElementById("chkMostrarTodosCambios").checked = false;
                 document.getElementById("chkIncluirEstadoAnterior").checked = false;
                 document.getElementById("chkIncluirSinCambios").checked = false;
                 document.getElementById("chkTodosMovimientos").checked = true;
