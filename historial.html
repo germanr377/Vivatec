@@ -387,6 +387,27 @@
             background-color: #2c3e50;
             color: #fff;
         }
+        th.th-ordenable {
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s;
+        }
+        th.th-ordenable:hover {
+            background-color: #1f2e3d;
+        }
+        th.th-ordenable.orden-activo {
+            background-color: #1a365d;
+        }
+        .icono-orden {
+            display: inline-block;
+            margin-left: 5px;
+            font-size: 11px;
+            opacity: 0.65;
+        }
+        th.th-ordenable.orden-activo .icono-orden {
+            opacity: 1;
+            color: #fde047;
+        }
         th.col-check-secreto,
         td.col-check-secreto {
             text-align: center;
@@ -511,7 +532,8 @@
             .panel-tipos-movimiento,
             .acciones-filtro,
             .panel-secreto,
-            .col-check-secreto {
+            .col-check-secreto,
+            .icono-orden {
                 display: none !important;
             }
             .resumen-impresion {
@@ -666,20 +688,20 @@
                         <th class="col-check-secreto" id="thCheckSecreto" style="display: none;">
                             <input type="checkbox" id="chkSeleccionarTodos" title="Seleccionar todos">
                         </th>
-                        <th>Fecha</th>
-                        <th>Cliente</th>
-                        <th>N° Extintor</th>
-                        <th>N° DPS</th>
-                        <th>Oblea</th>
-                        <th>Marca</th>
-                        <th>Tipo</th>
-                        <th>Agente Extintor</th>
-                        <th>Capacidad</th>
-                        <th>Año Fab.</th>
-                        <th>Vto. Prueba Hidr.</th>
-                        <th>Vto. Carga</th>
-                        <th>Puesto</th>
-                        <th>Ubicación</th>
+                        <th class="th-ordenable orden-activo" data-columna="fecha">Fecha <span class="icono-orden">▼</span></th>
+                        <th class="th-ordenable" data-columna="cliente">Cliente <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="extintor_numero">N° Extintor <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="numero_dps">N° DPS <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="oblea">Oblea <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="marca">Marca <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="tipo">Tipo <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="agente_extintor">Agente Extintor <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="capacidad">Capacidad <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="ano_fab">Año Fab. <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="vto_prueb_hidr">Vto. Prueba Hidr. <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="vto_carga">Vto. Carga <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="identificacion_puesto">Puesto <span class="icono-orden">⇅</span></th>
+                        <th class="th-ordenable" data-columna="ubicacion">Ubicación <span class="icono-orden">⇅</span></th>
                     </tr>
                 </thead>
                 <tbody id="cuerpoHistorial"></tbody>
@@ -698,9 +720,11 @@
         let registrosExtintoresCrudos = [];
         let seriesPorExtintor = [];
         let extintoresActivosSinHistorial = [];
+        let bloquesActualesRenderizados = [];
         let listaClientesUnicos = [];
         let huboBusquedaActiva = false;
         let modoSecretoActivo = false;
+        let ordenActual = { columna: "fecha", direccion: "desc" };
         const controladoresCliente = [];
 
         const CAMPOS_COMPARABLES = [
@@ -1355,6 +1379,88 @@
             };
         }
 
+        function obtenerRegistroOrdenBloque(bloque) {
+            if (!bloque || !bloque.filas || bloque.filas.length === 0) return {};
+            for (let i = bloque.filas.length - 1; i >= 0; i--) {
+                if (!bloque.filas[i].esReferenciaPrevia) {
+                    return bloque.filas[i].registro;
+                }
+            }
+            return bloque.filas[bloque.filas.length - 1].registro;
+        }
+
+        function obtenerValorOrdenamiento(reg, columna) {
+            if (columna === "fecha") {
+                const dt = convertirFechaAObjeto(obtenerValorFechaCruda(reg));
+                return dt ? dt.getTime() : null;
+            }
+            if (columna === "vto_prueb_hidr" || columna === "vto_carga") {
+                const dt = convertirFechaAObjeto(reg[columna]);
+                return dt ? dt.getTime() : null;
+            }
+            const texto = valorNormalizadoCampo(reg, columna);
+            return texto === "-" ? null : texto;
+        }
+
+        function compararBloques(bloqueA, bloqueB, columna, direccion) {
+            const regA = obtenerRegistroOrdenBloque(bloqueA);
+            const regB = obtenerRegistroOrdenBloque(bloqueB);
+
+            const valA = obtenerValorOrdenamiento(regA, columna);
+            const valB = obtenerValorOrdenamiento(regB, columna);
+
+            if (valA === null && valB === null) return 0;
+            if (valA === null) return 1;
+            if (valB === null) return -1;
+
+            let cmp = 0;
+            if (typeof valA === "number" && typeof valB === "number") {
+                cmp = valA - valB;
+            } else {
+                cmp = String(valA).localeCompare(String(valB), "es", {
+                    numeric: true,
+                    sensitivity: "base"
+                });
+            }
+
+            return direccion === "asc" ? cmp : -cmp;
+        }
+
+        function ordenarBloques(bloques) {
+            const copia = [...bloques];
+            copia.sort((a, b) => compararBloques(a, b, ordenActual.columna, ordenActual.direccion));
+            return copia;
+        }
+
+        function actualizarIndicadoresOrdenUI() {
+            document.querySelectorAll("#encabezadoTabla th.th-ordenable").forEach(th => {
+                const col = th.getAttribute("data-columna");
+                const span = th.querySelector(".icono-orden");
+                if (col === ordenActual.columna) {
+                    th.classList.add("orden-activo");
+                    if (span) span.textContent = ordenActual.direccion === "asc" ? "▲" : "▼";
+                } else {
+                    th.classList.remove("orden-activo");
+                    if (span) span.textContent = "⇅";
+                }
+            });
+        }
+
+        function cambiarOrdenColumna(columna) {
+            if (ordenActual.columna === columna) {
+                ordenActual.direccion = ordenActual.direccion === "asc" ? "desc" : "asc";
+            } else {
+                ordenActual.columna = columna;
+                ordenActual.direccion = columna === "fecha" ? "desc" : "asc";
+            }
+            actualizarIndicadoresOrdenUI();
+
+            if (huboBusquedaActiva && bloquesActualesRenderizados.length > 0) {
+                bloquesActualesRenderizados = ordenarBloques(bloquesActualesRenderizados);
+                renderizarTabla(bloquesActualesRenderizados);
+            }
+        }
+
         async function cargarClientesDesdeTabla() {
             const { data, error } = await _supabase
                 .from("clientes")
@@ -1477,7 +1583,7 @@
             if (clientesFiltro.length > 0 && !clientesFiltro.some(c => clienteReg.includes(c))) {
                 return false;
             }
-            if (extintoresFiltro.length > 0 && !extintoresFiltro.some(e => extReg.includes(e))) {
+            if (extintoresFiltro.length > 0 && !extintoresFiltro.some(e => extReg === e)) {
                 return false;
             }
             if (dpsFiltro.length > 0 && !dpsFiltro.some(d => dpsReg.includes(d))) {
@@ -1596,10 +1702,11 @@
                 });
             }
 
-            actualizarEstadisticas(bloquesFiltrados);
-            renderizarTabla(bloquesFiltrados);
-            const totalFilas = bloquesFiltrados.reduce((acc, b) => acc + b.filas.length, 0);
-            estado.textContent = `Mostrando ${totalFilas} filas en ${bloquesFiltrados.length} equipos (total en historial: ${registrosHistorialCrudos.length}).`;
+            bloquesActualesRenderizados = ordenarBloques(bloquesFiltrados);
+            actualizarEstadisticas(bloquesActualesRenderizados);
+            renderizarTabla(bloquesActualesRenderizados);
+            const totalFilas = bloquesActualesRenderizados.reduce((acc, b) => acc + b.filas.length, 0);
+            estado.textContent = `Mostrando ${totalFilas} filas en ${bloquesActualesRenderizados.length} equipos (total en historial: ${registrosHistorialCrudos.length}).`;
         }
 
         function armarCeldasFila(filaInfo) {
@@ -1804,6 +1911,13 @@
             const cliPrincipal = document.getElementById("clientePrincipal");
             registrarBuscadorCliente(cliPrincipal);
 
+            document.querySelectorAll("#encabezadoTabla th.th-ordenable").forEach(th => {
+                th.addEventListener("click", () => {
+                    const col = th.getAttribute("data-columna");
+                    if (col) cambiarOrdenColumna(col);
+                });
+            });
+
             document.getElementById("chkTodosMovimientos").addEventListener("change", (e) => {
                 const marcar = e.target.checked;
                 document.querySelectorAll(".chk-tipo-mov").forEach(chk => {
@@ -1911,6 +2025,9 @@
 
             document.getElementById("btnLimpiar").addEventListener("click", () => {
                 huboBusquedaActiva = false;
+                bloquesActualesRenderizados = [];
+                ordenActual = { columna: "fecha", direccion: "desc" };
+                actualizarIndicadoresOrdenUI();
                 document.querySelectorAll(SELECTOR_FILTROS).forEach(el => {
                     el.value = "";
                 });
