@@ -1180,42 +1180,53 @@
                 let cambioDps = false;
                 let cambioPh = false;
                 const filasResultantes = [];
-                const agregados = new Set();
+                const mapaPorIdx = new Map();
 
                 indicesCoincidentes.forEach(idx => {
-                    if (incluirEstadoAnterior && !filtroMov.todosMarcados && idx > 0 && !agregados.has(idx - 1)) {
-                        const evPrevio = serie.eventos[idx - 1];
-                        filasResultantes.push({
-                            registro: evPrevio.registro,
-                            esInicial: false,
-                            esNuevo: false,
-                            esEliminado: false,
-                            esOculto: evPrevio.esOculto,
-                            esSinCambios: false,
-                            esReferenciaPrevia: true,
-                            esDeTablaHistorial: false,
-                            camposCambiados: new Set()
-                        });
-                        agregados.add(idx - 1);
+                    const ev = serie.eventos[idx];
+
+                    if (incluirEstadoAnterior && idx > 0) {
+                        if (!mapaPorIdx.has(idx - 1)) {
+                            const evPrevio = serie.eventos[idx - 1];
+                            const filaPrevia = {
+                                registro: evPrevio.registro,
+                                esInicial: false,
+                                esNuevo: false,
+                                esEliminado: false,
+                                esOculto: evPrevio.esOculto,
+                                esSinCambios: false,
+                                esReferenciaPrevia: true,
+                                esDeTablaHistorial: false,
+                                camposCambiados: new Set()
+                            };
+                            mapaPorIdx.set(idx - 1, filaPrevia);
+                            filasResultantes.push(filaPrevia);
+                        } else if (ev.esCambio) {
+                            const filaExistente = mapaPorIdx.get(idx - 1);
+                            if (!filaExistente.esCambio) {
+                                filaExistente.esReferenciaPrevia = true;
+                            }
+                        }
                     }
 
-                    if (!agregados.has(idx)) {
-                        const ev = serie.eventos[idx];
+                    if (!mapaPorIdx.has(idx)) {
                         if (ev.esCambio && ev.camposCambiados.has("numero_dps")) cambioDps = true;
                         if (ev.esCambio && ev.camposCambiados.has("vto_prueb_hidr")) cambioPh = true;
 
-                        filasResultantes.push({
+                        const filaActual = {
                             registro: ev.registro,
                             esInicial: ev.esInicial,
                             esNuevo: ev.esNuevo,
                             esEliminado: ev.esEliminado,
                             esOculto: ev.esOculto,
+                            esCambio: ev.esCambio,
                             esSinCambios: false,
                             esReferenciaPrevia: false,
                             esDeTablaHistorial: true,
                             camposCambiados: ev.camposCambiados
-                        });
-                        agregados.add(idx);
+                        };
+                        mapaPorIdx.set(idx, filaActual);
+                        filasResultantes.push(filaActual);
                     }
                 });
 
@@ -1268,44 +1279,55 @@
             }
 
             const filasResultantes = [];
-            const agregados = new Set();
+            const mapaPorIdx = new Map();
             let cambioDps = false;
             let cambioPh = false;
 
             indicesEnRango.forEach(idx => {
-                if (incluirEstadoAnterior && idx > 0 && !agregados.has(idx - 1)) {
-                    const evPrevio = serie.eventos[idx - 1];
-                    filasResultantes.push({
-                        registro: evPrevio.registro,
-                        esInicial: false,
-                        esNuevo: false,
-                        esEliminado: false,
-                        esOculto: evPrevio.esOculto,
-                        esSinCambios: false,
-                        esReferenciaPrevia: true,
-                        esDeTablaHistorial: false,
-                        camposCambiados: new Set()
-                    });
-                    agregados.add(idx - 1);
+                const ev = serie.eventos[idx];
+
+                if (incluirEstadoAnterior && idx > 0) {
+                    if (!mapaPorIdx.has(idx - 1)) {
+                        const evPrevio = serie.eventos[idx - 1];
+                        const filaPrevia = {
+                            registro: evPrevio.registro,
+                            esInicial: false,
+                            esNuevo: false,
+                            esEliminado: false,
+                            esOculto: evPrevio.esOculto,
+                            esSinCambios: false,
+                            esReferenciaPrevia: true,
+                            esDeTablaHistorial: false,
+                            camposCambiados: new Set()
+                        };
+                        mapaPorIdx.set(idx - 1, filaPrevia);
+                        filasResultantes.push(filaPrevia);
+                    } else if (ev.esCambio) {
+                        const filaExistente = mapaPorIdx.get(idx - 1);
+                        if (!filaExistente.esCambio) {
+                            filaExistente.esReferenciaPrevia = true;
+                        }
+                    }
                 }
 
-                if (!agregados.has(idx)) {
-                    const ev = serie.eventos[idx];
+                if (!mapaPorIdx.has(idx)) {
                     if (ev.esCambio && ev.camposCambiados.has("numero_dps")) cambioDps = true;
                     if (ev.esCambio && ev.camposCambiados.has("vto_prueb_hidr")) cambioPh = true;
 
-                    filasResultantes.push({
+                    const filaActual = {
                         registro: ev.registro,
                         esInicial: ev.esInicial,
                         esNuevo: ev.esNuevo,
                         esEliminado: ev.esEliminado,
                         esOculto: ev.esOculto,
+                        esCambio: ev.esCambio,
                         esSinCambios: false,
                         esReferenciaPrevia: false,
                         esDeTablaHistorial: true,
                         camposCambiados: ev.camposCambiados
-                    });
-                    agregados.add(idx);
+                    };
+                    mapaPorIdx.set(idx, filaActual);
+                    filasResultantes.push(filaActual);
                 }
             });
 
